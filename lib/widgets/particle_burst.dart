@@ -2,12 +2,18 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-/// One-shot golden spark burst that radiates from the screen center.
+/// One-shot golden spark burst radiating from [originAlignment].
 class ParticleBurst extends StatefulWidget {
-  const ParticleBurst({super.key, this.onCompleted, this.particleCount = 44});
+  const ParticleBurst({
+    super.key,
+    this.onCompleted,
+    this.particleCount = 44,
+    this.originAlignment = Alignment.center,
+  });
 
   final VoidCallback? onCompleted;
   final int particleCount;
+  final Alignment originAlignment;
 
   @override
   State<ParticleBurst> createState() => _ParticleBurstState();
@@ -39,6 +45,7 @@ class _ParticleBurstState extends State<ParticleBurst>
         shape: _rng.nextInt(2),
       );
     });
+
     _ctrl =
         AnimationController(
           vsync: this,
@@ -60,8 +67,12 @@ class _ParticleBurstState extends State<ParticleBurst>
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _ctrl,
-        builder: (_, _) => CustomPaint(
-          painter: _BurstPainter(progress: _ctrl.value, particles: _particles),
+        builder: (_, __) => CustomPaint(
+          painter: _BurstPainter(
+            progress: _ctrl.value,
+            particles: _particles,
+            originAlignment: widget.originAlignment,
+          ),
           size: Size.infinite,
         ),
       ),
@@ -84,16 +95,31 @@ class _Particle {
 }
 
 class _BurstPainter extends CustomPainter {
-  _BurstPainter({required this.progress, required this.particles});
+  _BurstPainter({
+    required this.progress,
+    required this.particles,
+    required this.originAlignment,
+  });
+
   final double progress;
   final List<_Particle> particles;
+  final Alignment originAlignment;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final maxDist = size.shortestSide * 0.75;
+    final center = originAlignment.alongSize(size);
+    final maxDist = size.shortestSide * 0.78;
     final eased = Curves.easeOutCubic.transform(progress);
     final fade = (1.0 - progress).clamp(0.0, 1.0);
+
+    // Central flash
+    final flashOpacity = ((1 - progress * 2.2).clamp(0.0, 1.0)) * 0.85;
+    if (flashOpacity > 0) {
+      final flashPaint = Paint()
+        ..color = const Color(0xFFFFF3C4).withOpacity(flashOpacity)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 28);
+      canvas.drawCircle(center, 44 + progress * 50, flashPaint);
+    }
 
     for (final p in particles) {
       final dist = maxDist * p.speed * eased;
@@ -107,13 +133,13 @@ class _BurstPainter extends CustomPainter {
       canvas.translate(pos.dx, pos.dy);
       canvas.rotate(p.rotationSpeed * progress * math.pi);
       if (p.shape == 0) {
-        canvas.drawCircle(Offset.zero, p.size * (1 - progress * 0.5), paint);
+        canvas.drawCircle(Offset.zero, p.size * (1 - progress * 0.45), paint);
       } else {
         canvas.drawRect(
           Rect.fromCenter(
             center: Offset.zero,
-            width: p.size * 1.6,
-            height: p.size * 0.6,
+            width: p.size * 1.7,
+            height: p.size * 0.55,
           ),
           paint,
         );

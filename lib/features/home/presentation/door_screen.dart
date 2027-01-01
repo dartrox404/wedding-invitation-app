@@ -8,6 +8,9 @@ import 'package:wedding_app/widgets/particle_burst.dart';
 
 import 'invitation_screen.dart';
 
+/// Vertical alignment of the central seal (upper-middle seam).
+const Alignment _kSealAlignment = Alignment(0, -0.26);
+
 class DoorScreen extends StatefulWidget {
   const DoorScreen({super.key});
 
@@ -28,12 +31,13 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
     super.initState();
     _doorCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1700),
+      duration: const Duration(milliseconds: 1750),
     );
     _pulseCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1600),
     )..repeat(reverse: true);
+
     _doorCurve = CurvedAnimation(
       parent: _doorCtrl,
       curve: Curves.easeInOutCubic,
@@ -44,13 +48,15 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
     if (_opening) return;
     setState(() {
       _opening = true;
-      _burst = true; // 1.2 — particle burst starts
+      _burst = true;
     });
+
     await _doorCtrl.forward();
     if (!mounted) return;
-    await Future.delayed(const Duration(milliseconds: 80));
+
+    await Future.delayed(const Duration(milliseconds: 90));
     if (!mounted) return;
-    // 1.9 + 1.10 — Hero monogram + cinematic page transition
+
     Navigator.of(context)
         .pushReplacement(CinematicPageRoute(page: const InvitationScreen()));
   }
@@ -72,50 +78,55 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // 1.5 — Breathing golden glow
+            // 1. Ambient dark backdrop
+            const _Backdrop(),
+
+            // 2. Warm golden light spilling from behind the doors
             AnimatedBuilder(
               animation: Listenable.merge([_doorCurve, _pulseCtrl]),
               builder: (_, __) {
-                final doorOpen = _doorCurve.value;
+                final open = _doorCurve.value;
                 final pulse =
                     0.5 + 0.5 * math.sin(_pulseCtrl.value * math.pi * 2);
-                final glowOpacity =
-                    (math.sin(doorOpen * math.pi).clamp(0.0, 1.0) * 0.85 +
-                            pulse * 0.18)
-                        .clamp(0.0, 1.0);
-                return Opacity(
-                  opacity: glowOpacity,
-                  child: Transform.scale(
-                    scale: 1.0 + pulse * 0.08,
-                    child: const _Glow(),
+                final glow = (open * 1.1 + pulse * 0.14).clamp(0.0, 1.0);
+                return IgnorePointer(
+                  child: Opacity(
+                    opacity: glow,
+                    child: Transform.scale(
+                      scale: 0.9 + open * 0.35 + pulse * 0.03,
+                      child: const _DoorBacklight(),
+                    ),
                   ),
                 );
               },
             ),
 
-            // Doors
+            // 3. Full-bleed 3D double doors
             AnimatedBuilder(
               animation: _doorCurve,
               builder: (_, __) {
-                final angle = _doorCurve.value * (math.pi / 2) * 0.97;
+                final t = _doorCurve.value;
+                final angle = t * (math.pi / 2) * 0.96;
+                final shade = (t * 0.32).clamp(0.0, 0.32);
+
                 return Row(
                   children: [
                     Expanded(
                       child: Transform(
                         alignment: Alignment.centerLeft,
                         transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.0012)
+                          ..setEntry(3, 2, 0.0014)
                           ..rotateY(-angle),
-                        child: const _DoorPanel(isLeft: true),
+                        child: _DoorPanel(isLeft: true, shade: shade),
                       ),
                     ),
                     Expanded(
                       child: Transform(
                         alignment: Alignment.centerRight,
                         transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.0012)
+                          ..setEntry(3, 2, 0.0014)
                           ..rotateY(angle),
-                        child: const _DoorPanel(isLeft: false),
+                        child: _DoorPanel(isLeft: false, shade: shade),
                       ),
                     ),
                   ],
@@ -123,33 +134,57 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
               },
             ),
 
-            // 1.9 — Hero monogram (source)
-            Center(
-              child: Hero(
-                tag: 'hero-monogram',
-                flightShuttleBuilder: monogramFlightShuttle,
-                child: const Monogram(size: 42),
+            // 4. Bottom dark scrim so hint is always crisp & seam never cuts it
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 170,
+              child: IgnorePointer(child: _BottomScrim()),
+            ),
+
+            // 5. Central wax-seal monogram (Hero source) — sits above handles
+            Align(
+              alignment: _kSealAlignment,
+              child: AnimatedBuilder(
+                animation: _doorCurve,
+                builder: (_, child) {
+                  final t = _doorCurve.value;
+                  return Transform.scale(scale: 1.0 + t * 0.08, child: child);
+                },
+                child: const Hero(
+                  tag: 'hero-monogram',
+                  flightShuttleBuilder: monogramFlightShuttle,
+                  child: Monogram(diameter: 104),
+                ),
               ),
             ),
 
-            // 1.2 — Particle burst
-            if (_burst) const ParticleBurst(),
+            // 6. Golden particle burst from the seal
+            if (_burst)
+              const ParticleBurst(
+                originAlignment: _kSealAlignment,
+                particleCount: 48,
+              ),
 
-            // Hint
+            // 7. Bottom hint — completely clear of doors and seam
             AnimatedBuilder(
               animation: Listenable.merge([_doorCurve, _pulseCtrl]),
               builder: (_, __) {
                 final t = _doorCurve.value;
-                final hintOpacity =
+                final opacity =
                     ((1 - t * 4).clamp(0.0, 1.0)) *
-                    (0.55 + 0.45 * _pulseCtrl.value);
-                if (hintOpacity <= 0) return const SizedBox.shrink();
+                    (0.65 + 0.35 * _pulseCtrl.value);
+                if (opacity <= 0) return const SizedBox.shrink();
                 return Positioned(
                   left: 0,
                   right: 0,
-                  bottom: 64,
+                  bottom: 46,
                   child: IgnorePointer(
-                    child: Opacity(opacity: hintOpacity, child: const _Hint()),
+                    child: Opacity(
+                      opacity: opacity.clamp(0.0, 1.0),
+                      child: _TapHint(pulse: _pulseCtrl.value),
+                    ),
                   ),
                 );
               },
@@ -161,171 +196,358 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
   }
 }
 
+// ============================================================================
+//  Backdrop
+// ============================================================================
+class _Backdrop extends StatelessWidget {
+  const _Backdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF16030B), Color(0xFF0E0207)],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+//  Golden backlight behind doors
+// ============================================================================
+class _DoorBacklight extends StatelessWidget {
+  const _DoorBacklight();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: 520,
+        height: 760,
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            colors: [
+              const Color(0xFFFFF2C4).withValues(alpha: .70),
+              AppColors.gold.withValues(alpha: .35),
+              AppColors.wineLight.withValues(alpha: .12),
+              Colors.transparent,
+            ],
+            stops: const [0.0, 0.35, 0.68, 1.0],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+//  Bottom scrim
+// ============================================================================
+class _BottomScrim extends StatelessWidget {
+  const _BottomScrim();
+
+  @override
+  Widget build(BuildContext context) {
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.transparent, Color(0xD90E0207), Color(0xFF0E0207)],
+          stops: [0.0, 0.55, 1.0],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+//  Door panel — full-bleed, cathedral-arched double molding, sculpted handle
+// ============================================================================
 class _DoorPanel extends StatelessWidget {
-  const _DoorPanel({required this.isLeft});
+  const _DoorPanel({required this.isLeft, required this.shade});
+
   final bool isLeft;
+  final double shade;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF4A1028), Color(0xFF350B1C), Color(0xFF24060F)],
-          stops: [0.0, 0.55, 1.0],
+          colors: const [
+            Color(0xFF430D23),
+            Color(0xFF310819),
+            Color(0xFF210510),
+          ],
+          stops: [0.0, 0.52, 1.0],
         ),
         border: Border(
           right: isLeft
               ? BorderSide(
-                  color: AppColors.gold.withValues(alpha: .35),
-                  width: 1,
+                  color: AppColors.gold.withValues(alpha: .55),
+                  width: 1.5,
                 )
               : BorderSide.none,
           left: !isLeft
               ? BorderSide(
-                  color: AppColors.gold.withValues(alpha: .35),
-                  width: 1,
+                  color: AppColors.gold.withValues(alpha: .55),
+                  width: 1.5,
                 )
               : BorderSide.none,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .55),
-            blurRadius: 26,
-            spreadRadius: 2,
-          ),
-        ],
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Outer gold frame
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              isLeft ? 22 : 16,
-              58,
-              isLeft ? 16 : 22,
-              58,
+          // Subtle vertical satin sheen
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: isLeft ? Alignment.centerLeft : Alignment.centerRight,
+                end: isLeft ? Alignment.centerRight : Alignment.centerLeft,
+                colors: [
+                  Colors.black.withValues(alpha: .22),
+                  Colors.transparent,
+                  AppColors.gold.withValues(alpha: .06),
+                ],
+                stops: const [0.0, 0.55, 1.0],
+              ),
             ),
-            child: DecoratedBox(
+          ),
+
+          // Inner seam bevel shadow
+          Align(
+            alignment: isLeft ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              width: 22,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: AppColors.gold.withValues(alpha: .35),
-                  width: 1.2,
+                gradient: LinearGradient(
+                  begin: isLeft ? Alignment.centerLeft : Alignment.centerRight,
+                  end: isLeft ? Alignment.centerRight : Alignment.centerLeft,
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: .35),
+                    AppColors.gold.withValues(alpha: .14),
+                  ],
+                  stops: const [0.0, 0.65, 1.0],
                 ),
               ),
             ),
           ),
-          // Inner gold frame
+
+          // Outer cathedral arch molding
           Padding(
             padding: EdgeInsets.fromLTRB(
-              isLeft ? 34 : 28,
-              74,
-              isLeft ? 28 : 34,
-              74,
+              isLeft ? 15 : 11,
+              42,
+              isLeft ? 11 : 15,
+              108,
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(78),
+                  bottom: Radius.circular(16),
+                ),
                 border: Border.all(
-                  color: AppColors.gold.withValues(alpha: .18),
+                  color: AppColors.gold.withValues(alpha: .36),
+                  width: 1.25,
+                ),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: .18),
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: .12),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Inner cathedral arch molding
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              isLeft ? 25 : 21,
+              52,
+              isLeft ? 21 : 25,
+              118,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(68),
+                  bottom: Radius.circular(10),
+                ),
+                border: Border.all(
+                  color: AppColors.gold.withValues(alpha: .17),
                   width: 1,
                 ),
               ),
             ),
           ),
-          // Handle
+
+          // Top arch keystone ornament (diamond + flanking dots)
           Align(
-            alignment: isLeft ? Alignment.centerRight : Alignment.centerLeft,
-            child: Padding(
-              padding: EdgeInsets.only(
-                right: isLeft ? 10 : 0,
-                left: isLeft ? 0 : 10,
-              ),
-              child: Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [
-                      AppColors.goldLight,
-                      AppColors.gold,
-                      Color(0xFF8A6B1E),
-                    ],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: .6),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Center(
+            alignment: const Alignment(0, -0.82),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Transform.rotate(
+                  angle: math.pi / 4,
                   child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Color(0xFF3A0D20),
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: AppColors.gold.withValues(alpha: .55),
+                      borderRadius: BorderRadius.circular(1),
                     ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 8),
+                Container(
+                  width: 1,
+                  height: 18,
+                  color: AppColors.gold.withValues(alpha: .28),
+                ),
+              ],
             ),
           ),
+
+          // Sculpted vertical handle — sits cleanly BELOW the central seal
+          Align(
+            alignment: Alignment(
+              isLeft ? 0.80 : -0.80,
+              0.24, // ~62% down screen; seal is at -0.26 (~37%)
+            ),
+            child: _DoorHandle(isLeft: isLeft),
+          ),
+
+          // 3D rotation shade overlay
+          if (shade > 0)
+            IgnorePointer(
+              child: ColoredBox(color: Colors.black.withValues(alpha: shade)),
+            ),
         ],
       ),
     );
   }
 }
 
-class _Glow extends StatelessWidget {
-  const _Glow();
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 460,
-        height: 680,
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            colors: [
-              AppColors.goldLight.withValues(alpha: .55),
-              AppColors.gold.withValues(alpha: .20),
-              Colors.transparent,
-            ],
-            stops: const [0.0, 0.42, 1.0],
-          ),
-        ),
-      ),
-    );
-  }
-}
+class _DoorHandle extends StatelessWidget {
+  const _DoorHandle({required this.isLeft});
+  final bool isLeft;
 
-class _Hint extends StatelessWidget {
-  const _Hint();
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          Icons.expand_more,
-          color: AppColors.gold.withValues(alpha: .95),
-          size: 24,
+        // Escutcheon plate
+        Container(
+          width: 14,
+          height: 56,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [AppColors.goldLight, AppColors.gold, AppColors.goldDeep],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .55),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 6),
-        Text(
-          'TAP TO OPEN',
-          style: TextStyle(
-            color: AppColors.gold.withValues(alpha: .95),
-            fontSize: 11,
-            letterSpacing: 4,
-            fontWeight: FontWeight.w600,
+        // Ring/knob
+        Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const RadialGradient(
+              colors: [AppColors.goldLight, AppColors.gold, Color(0xFF7C5E18)],
+              stops: [0.0, 0.6, 1.0],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .6),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+              BoxShadow(
+                color: AppColors.gold.withValues(alpha: .35),
+                blurRadius: 10,
+              ),
+            ],
+          ),
+          child: Center(
+            child: Container(
+              width: 9,
+              height: 9,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Color(0xFF2E0818),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ============================================================================
+//  Bottom tap hint
+// ============================================================================
+class _TapHint extends StatelessWidget {
+  const _TapHint({required this.pulse});
+  final double pulse;
+
+  @override
+  Widget build(BuildContext context) {
+    final bounce = math.sin(pulse * math.pi) * 3.5;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Transform.translate(
+          offset: Offset(0, -bounce),
+          child: const Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: AppColors.gold,
+            size: 26,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            color: Colors.black.withValues(alpha: .35),
+            border: Border.all(color: AppColors.gold.withValues(alpha: .32)),
+          ),
+          child: const Text(
+            'TAP TO OPEN',
+            style: TextStyle(
+              color: AppColors.goldLight,
+              fontSize: 10.5,
+              letterSpacing: 4.2,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],

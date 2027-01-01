@@ -73,9 +73,12 @@ class _InvitationScreenState extends State<InvitationScreen> {
             animation: _scroll,
             builder: (_, child) {
               final offset = _scroll.hasClients ? _scroll.offset : 0.0;
-              return Transform.translate(
-                offset: Offset(0, offset * 0.35),
-                child: child,
+              return Transform.scale(
+                scale: 1.32,
+                child: Transform.translate(
+                  offset: Offset(0, offset * 0.14),
+                  child: child,
+                ),
               );
             },
             child: const _Background(),
@@ -293,7 +296,7 @@ class _Header extends StatelessWidget {
           Hero(
             tag: 'hero-monogram',
             flightShuttleBuilder: monogramFlightShuttle,
-            child: const Monogram(size: 16),
+            child: const Monogram(diameter: 16),
           ),
           const SizedBox(height: 26),
           Text(
