@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:wedding_app/app/colors.dart';
+import 'package:wedding_app/core/routes/transitions.dart';
+import 'package:wedding_app/widgets/monogram.dart';
+import 'package:wedding_app/widgets/particle_burst.dart';
 
 import 'invitation_screen.dart';
 
@@ -16,68 +19,46 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
   late final AnimationController _doorCtrl;
   late final AnimationController _pulseCtrl;
   late final Animation<double> _doorCurve;
-  late final Animation<double> _contentOpacity;
-  late final Animation<double> _contentScale;
-
-  final ValueNotifier<bool> _gate = ValueNotifier(false);
 
   bool _opening = false;
-  bool _doorsGone = false;
+  bool _burst = false;
 
   @override
   void initState() {
     super.initState();
-
     _doorCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1900),
+      duration: const Duration(milliseconds: 1700),
     );
     _pulseCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
-
     _doorCurve = CurvedAnimation(
       parent: _doorCtrl,
       curve: Curves.easeInOutCubic,
     );
-
-    _contentOpacity = CurvedAnimation(
-      parent: _doorCtrl,
-      curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
-    );
-
-    _contentScale = Tween<double>(begin: 1.08, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _doorCtrl,
-        curve: const Interval(0.0, 0.8, curve: Curves.easeOutCubic),
-      ),
-    );
-
-    _doorCtrl.addListener(_onDoorTick);
-  }
-
-  void _onDoorTick() {
-    if (!_gate.value && _doorCtrl.value > 0.72) {
-      _gate.value = true; // unlocks scroll-reveal animations
-    }
   }
 
   Future<void> _open() async {
     if (_opening) return;
-    setState(() => _opening = true);
+    setState(() {
+      _opening = true;
+      _burst = true; // 1.2 — particle burst starts
+    });
     await _doorCtrl.forward();
     if (!mounted) return;
-    setState(() => _doorsGone = true);
-    _pulseCtrl.stop();
+    await Future.delayed(const Duration(milliseconds: 80));
+    if (!mounted) return;
+    // 1.9 + 1.10 — Hero monogram + cinematic page transition
+    Navigator.of(context)
+        .pushReplacement(CinematicPageRoute(page: const InvitationScreen()));
   }
 
   @override
   void dispose() {
-    _doorCtrl.removeListener(_onDoorTick);
     _doorCtrl.dispose();
     _pulseCtrl.dispose();
-    _gate.dispose();
     super.dispose();
   }
 
@@ -85,111 +66,103 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.plumDark,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // ---- Invitation content (behind the doors) ----
-          FadeTransition(
-            opacity: _contentOpacity,
-            child: ScaleTransition(
-              scale: _contentScale,
-              child: InvitationScreen(gate: _gate),
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _open,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // 1.5 — Breathing golden glow
+            AnimatedBuilder(
+              animation: Listenable.merge([_doorCurve, _pulseCtrl]),
+              builder: (_, __) {
+                final doorOpen = _doorCurve.value;
+                final pulse =
+                    0.5 + 0.5 * math.sin(_pulseCtrl.value * math.pi * 2);
+                final glowOpacity =
+                    (math.sin(doorOpen * math.pi).clamp(0.0, 1.0) * 0.85 +
+                            pulse * 0.18)
+                        .clamp(0.0, 1.0);
+                return Opacity(
+                  opacity: glowOpacity,
+                  child: Transform.scale(
+                    scale: 1.0 + pulse * 0.08,
+                    child: const _Glow(),
+                  ),
+                );
+              },
             ),
-          ),
 
-          // ---- Door layer ----
-          if (!_doorsGone)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _open,
-              child: _DoorLayer(door: _doorCurve, pulse: _pulseCtrl),
+            // Doors
+            AnimatedBuilder(
+              animation: _doorCurve,
+              builder: (_, __) {
+                final angle = _doorCurve.value * (math.pi / 2) * 0.97;
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Transform(
+                        alignment: Alignment.centerLeft,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.0012)
+                          ..rotateY(-angle),
+                        child: const _DoorPanel(isLeft: true),
+                      ),
+                    ),
+                    Expanded(
+                      child: Transform(
+                        alignment: Alignment.centerRight,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.0012)
+                          ..rotateY(angle),
+                        child: const _DoorPanel(isLeft: false),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
-        ],
+
+            // 1.9 — Hero monogram (source)
+            Center(
+              child: Hero(
+                tag: 'hero-monogram',
+                flightShuttleBuilder: monogramFlightShuttle,
+                child: const Monogram(size: 42),
+              ),
+            ),
+
+            // 1.2 — Particle burst
+            if (_burst) const ParticleBurst(),
+
+            // Hint
+            AnimatedBuilder(
+              animation: Listenable.merge([_doorCurve, _pulseCtrl]),
+              builder: (_, __) {
+                final t = _doorCurve.value;
+                final hintOpacity =
+                    ((1 - t * 4).clamp(0.0, 1.0)) *
+                    (0.55 + 0.45 * _pulseCtrl.value);
+                if (hintOpacity <= 0) return const SizedBox.shrink();
+                return Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 64,
+                  child: IgnorePointer(
+                    child: Opacity(opacity: hintOpacity, child: const _Hint()),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-// =====================================================================
-//  Door Layer
-// =====================================================================
-class _DoorLayer extends StatelessWidget {
-  const _DoorLayer({required this.door, required this.pulse});
-
-  final Animation<double> door;
-  final Animation<double> pulse;
-
-  Matrix4 _matrix(double angle) => Matrix4.identity()
-    ..setEntry(3, 2, 0.0012)
-    ..rotateY(angle);
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([door, pulse]),
-      builder: (context, _) {
-        final t = door.value;
-        final angle = t * (math.pi / 2) * 0.97;
-
-        final hintOpacity =
-            ((1 - t * 4).clamp(0.0, 1.0)) * (0.55 + 0.45 * pulse.value);
-        final glowOpacity =
-            math.sin(t * math.pi).clamp(0.0, 1.0).toDouble() * 0.85;
-
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            // Golden light spilling from behind the doors
-            IgnorePointer(
-              child: Opacity(opacity: glowOpacity, child: const _Glow()),
-            ),
-
-            // The two door panels
-            Row(
-              children: [
-                Expanded(
-                  child: Transform(
-                    alignment: Alignment.centerLeft,
-                    transform: _matrix(-angle),
-                    child: const _DoorPanel(isLeft: true),
-                  ),
-                ),
-                Expanded(
-                  child: Transform(
-                    alignment: Alignment.centerRight,
-                    transform: _matrix(angle),
-                    child: const _DoorPanel(isLeft: false),
-                  ),
-                ),
-              ],
-            ),
-
-            // Hint text
-            if (hintOpacity > 0)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 64,
-                child: IgnorePointer(
-                  child: Opacity(
-                    opacity: hintOpacity.clamp(0.0, 1.0),
-                    child: const _Hint(),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-// =====================================================================
-//  Single door panel
-// =====================================================================
 class _DoorPanel extends StatelessWidget {
   const _DoorPanel({required this.isLeft});
-
   final bool isLeft;
 
   @override
@@ -245,7 +218,6 @@ class _DoorPanel extends StatelessWidget {
               ),
             ),
           ),
-
           // Inner gold frame
           Padding(
             padding: EdgeInsets.fromLTRB(
@@ -264,46 +236,7 @@ class _DoorPanel extends StatelessWidget {
               ),
             ),
           ),
-
-          // Monogram letter (A / M)
-          Align(
-            alignment: Alignment.topCenter,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 100),
-              child: Text(
-                isLeft ? 'A' : 'U',
-                style: const TextStyle(
-                  fontFamily: 'Georgia',
-                  fontFamilyFallback: ['Times New Roman', 'serif'],
-                  fontSize: 52,
-                  fontWeight: FontWeight.w300,
-                  color: AppColors.gold,
-                  letterSpacing: 2,
-                ),
-              ),
-            ),
-          ),
-
-          // Decorative bottom flourish
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 110),
-              child: Transform.rotate(
-                angle: 0.785398, // 45°
-                child: Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: AppColors.gold.withValues(alpha: .55),
-                    borderRadius: BorderRadius.circular(1),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // Door handle near the seam
+          // Handle
           Align(
             alignment: isLeft ? Alignment.centerRight : Alignment.centerLeft,
             child: Padding(
@@ -350,12 +283,8 @@ class _DoorPanel extends StatelessWidget {
   }
 }
 
-// =====================================================================
-//  Golden glow behind the doors
-// =====================================================================
 class _Glow extends StatelessWidget {
   const _Glow();
-
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -377,12 +306,8 @@ class _Glow extends StatelessWidget {
   }
 }
 
-// =====================================================================
-//  "Tap to open" hint
-// =====================================================================
 class _Hint extends StatelessWidget {
   const _Hint();
-
   @override
   Widget build(BuildContext context) {
     return Column(

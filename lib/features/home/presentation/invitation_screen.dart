@@ -2,8 +2,16 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:wedding_app/app/colors.dart';
+import 'package:wedding_app/core/routes/transitions.dart';
+import 'package:wedding_app/widgets/animated_gold_name.dart';
+import 'package:wedding_app/widgets/flip_card.dart';
+import 'package:wedding_app/widgets/monogram.dart';
+import 'package:wedding_app/widgets/petals.dart';
+import 'package:wedding_app/widgets/reveal.dart';
+import 'package:wedding_app/widgets/scroll_timeline.dart';
+import 'package:wedding_app/widgets/sparkles.dart';
 
-import '../widgets/reveal.dart';
+import 'photo_viewer.dart';
 
 const List<String> _kMonths = [
   'JANUARY',
@@ -31,10 +39,7 @@ const List<String> _kWeekdays = [
 ];
 
 class InvitationScreen extends StatefulWidget {
-  const InvitationScreen({super.key, this.gate});
-
-  /// Notifies when the door animation is far enough along.
-  final Listenable? gate;
+  const InvitationScreen({super.key});
 
   @override
   State<InvitationScreen> createState() => _InvitationScreenState();
@@ -42,36 +47,19 @@ class InvitationScreen extends StatefulWidget {
 
 class _InvitationScreenState extends State<InvitationScreen> {
   final ScrollController _scroll = ScrollController();
-  late final Listenable _trigger;
   late final DateTime _target;
-
-  bool _gateOpen = false;
 
   @override
   void initState() {
     super.initState();
-
     _target = _computeWeddingDate();
-
-    if (widget.gate == null) {
-      _gateOpen = true;
-    } else {
-      widget.gate!.addListener(_onGate);
-    }
-
-    _trigger = Listenable.merge([_scroll, widget.gate]);
   }
-
-  void _onGate() => _gateOpen = true;
 
   @override
   void dispose() {
-    widget.gate?.removeListener(_onGate);
     _scroll.dispose();
     super.dispose();
   }
-
-  bool _canStart() => _gateOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +68,26 @@ class _InvitationScreenState extends State<InvitationScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const _Background(),
+          // 1.3 — Background parallax (moves slower than scroll)
+          AnimatedBuilder(
+            animation: _scroll,
+            builder: (_, child) {
+              final offset = _scroll.hasClients ? _scroll.offset : 0.0;
+              return Transform.translate(
+                offset: Offset(0, offset * 0.35),
+                child: child,
+              );
+            },
+            child: const _Background(),
+          ),
+
+          // 1.1 — Falling petals + confetti
+          const PetalField(),
+
+          // 1.7 — Ambient floating sparkles
+          const Sparkles(),
+
+          // Content
           SafeArea(
             bottom: false,
             child: SingleChildScrollView(
@@ -90,36 +97,25 @@ class _InvitationScreenState extends State<InvitationScreen> {
               ),
               child: Column(
                 children: [
-                  // ---------- HEADER ----------
                   Reveal(
-                    trigger: _trigger,
-                    canStart: _canStart,
+                    trigger: _scroll,
                     offset: const Offset(0, 26),
                     child: _Header(date: _target),
                   ),
-
                   const SizedBox(height: 4),
-
-                  // ---------- COUNTDOWN ----------
                   Reveal(
-                    trigger: _trigger,
-                    canStart: _canStart,
+                    trigger: _scroll,
                     delay: const Duration(milliseconds: 120),
                     child: _Countdown(target: _target),
                   ),
-
                   const SizedBox(height: 46),
-
-                  // ---------- DETAILS ----------
                   Reveal(
-                    trigger: _trigger,
-                    canStart: _canStart,
+                    trigger: _scroll,
                     child: const _SectionTitle('The Celebration'),
                   ),
                   const SizedBox(height: 18),
                   Reveal(
-                    trigger: _trigger,
-                    canStart: _canStart,
+                    trigger: _scroll,
                     delay: const Duration(milliseconds: 100),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -143,29 +139,20 @@ class _InvitationScreenState extends State<InvitationScreen> {
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 46),
-
-                  // ---------- GALLERY ----------
                   Reveal(
-                    trigger: _trigger,
-                    canStart: _canStart,
+                    trigger: _scroll,
                     child: const _SectionTitle('Moments'),
                   ),
                   const SizedBox(height: 18),
                   Reveal(
-                    trigger: _trigger,
-                    canStart: _canStart,
+                    trigger: _scroll,
                     delay: const Duration(milliseconds: 100),
                     child: const _Gallery(),
                   ),
-
                   const SizedBox(height: 46),
-
-                  // ---------- RSVP ----------
                   Reveal(
-                    trigger: _trigger,
-                    canStart: _canStart,
+                    trigger: _scroll,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 28),
                       child: Column(
@@ -191,19 +178,22 @@ class _InvitationScreenState extends State<InvitationScreen> {
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 60),
-
-                  // ---------- FOOTER ----------
-                  Reveal(
-                    trigger: _trigger,
-                    canStart: _canStart,
-                    child: const _Footer(),
-                  ),
-
+                  const _Footer(),
                   const SizedBox(height: 40),
                 ],
               ),
+            ),
+          ),
+
+          // 1.8 — Scroll timeline on left rail
+          Positioned(
+            left: 4,
+            top: 90,
+            bottom: 90,
+            width: 16,
+            child: IgnorePointer(
+              child: ScrollTimeline(scrollController: _scroll),
             ),
           ),
         ],
@@ -212,9 +202,9 @@ class _InvitationScreenState extends State<InvitationScreen> {
   }
 }
 
-// =====================================================================
+// ============================================================================
 //  Date helpers
-// =====================================================================
+// ============================================================================
 DateTime _computeWeddingDate() {
   final now = DateTime.now();
   var target = DateTime(now.year, 12, 25, 17, 0);
@@ -227,12 +217,11 @@ DateTime _computeWeddingDate() {
 String _formatDate(DateTime d) =>
     '${_kWeekdays[d.weekday - 1]} · ${d.day} ${_kMonths[d.month - 1]} ${d.year}';
 
-// =====================================================================
+// ============================================================================
 //  Background
-// =====================================================================
+// ============================================================================
 class _Background extends StatelessWidget {
   const _Background();
-
   @override
   Widget build(BuildContext context) {
     return Stack(
@@ -287,12 +276,11 @@ class _Background extends StatelessWidget {
   }
 }
 
-// =====================================================================
+// ============================================================================
 //  Header
-// =====================================================================
+// ============================================================================
 class _Header extends StatelessWidget {
   const _Header({required this.date});
-
   final DateTime date;
 
   @override
@@ -301,7 +289,12 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 34, 24, 10),
       child: Column(
         children: [
-          const _ArchOrnament(),
+          // 1.9 — Hero monogram (target)
+          Hero(
+            tag: 'hero-monogram',
+            flightShuttleBuilder: monogramFlightShuttle,
+            child: const Monogram(size: 16),
+          ),
           const SizedBox(height: 26),
           Text(
             'TOGETHER WITH THEIR FAMILIES',
@@ -313,7 +306,8 @@ class _Header extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          const _GoldName('Arslan'),
+          // 1.4 — Animated gold sweep on names
+          const AnimatedGoldName('Aarav'),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Text(
@@ -327,7 +321,7 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
-          const _GoldName('Ushna'),
+          const AnimatedGoldName('Meera'),
           const SizedBox(height: 22),
           const _HeartDivider(),
           const SizedBox(height: 20),
@@ -350,96 +344,8 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _ArchOrnament extends StatelessWidget {
-  const _ArchOrnament();
-
-  Widget _sparkle() => Transform.rotate(
-    angle: 0.785398,
-    child: Container(
-      width: 7,
-      height: 7,
-      decoration: BoxDecoration(
-        color: AppColors.gold.withValues(alpha: .7),
-        borderRadius: BorderRadius.circular(1),
-      ),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _sparkle(),
-        const SizedBox(width: 16),
-        Container(
-          width: 88,
-          height: 74,
-          decoration: BoxDecoration(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(44)),
-            border: Border.all(
-              // ignore: deprecated_member_use
-              color: AppColors.gold.withValues(alpha: .65),
-              width: 1.3,
-            ),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                AppColors.gold.withValues(alpha: .20),
-                AppColors.gold.withValues(alpha: .02),
-              ],
-            ),
-          ),
-          child: const Center(
-            child: Icon(Icons.favorite, color: AppColors.gold, size: 20),
-          ),
-        ),
-        const SizedBox(width: 16),
-        _sparkle(),
-      ],
-    );
-  }
-}
-
-class _GoldName extends StatelessWidget {
-  const _GoldName(this.name);
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    return ShaderMask(
-      shaderCallback: (bounds) => const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          AppColors.goldLight,
-          AppColors.gold,
-          AppColors.goldDeep,
-          AppColors.goldLight,
-        ],
-        stops: [0.0, 0.35, 0.7, 1.0],
-      ).createShader(bounds),
-      child: Text(
-        name,
-        style: const TextStyle(
-          fontFamily: 'Georgia',
-          fontFamilyFallback: ['Times New Roman', 'serif'],
-          fontSize: 46,
-          fontWeight: FontWeight.w400,
-          letterSpacing: 3,
-          color: Colors.white,
-          height: 1.15,
-        ),
-      ),
-    );
-  }
-}
-
 class _HeartDivider extends StatelessWidget {
   const _HeartDivider();
-
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -484,9 +390,7 @@ class _HeartDivider extends StatelessWidget {
 
 class _DatePill extends StatelessWidget {
   const _DatePill({required this.date});
-
   final DateTime date;
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -521,14 +425,12 @@ class _DatePill extends StatelessWidget {
   }
 }
 
-// =====================================================================
+// ============================================================================
 //  Countdown
-// =====================================================================
+// ============================================================================
 class _Countdown extends StatefulWidget {
   const _Countdown({required this.target});
-
   final DateTime target;
-
   @override
   State<_Countdown> createState() => _CountdownState();
 }
@@ -593,7 +495,6 @@ class _CountdownState extends State<_Countdown> {
 
 class _Unit extends StatelessWidget {
   const _Unit({required this.value, required this.label});
-
   final String value;
   final String label;
 
@@ -665,14 +566,12 @@ class _Unit extends StatelessWidget {
   }
 }
 
-// =====================================================================
+// ============================================================================
 //  Section title
-// =====================================================================
+// ============================================================================
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.text);
-
   final String text;
-
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -705,9 +604,9 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
-// =====================================================================
+// ============================================================================
 //  Event card
-// =====================================================================
+// ============================================================================
 class _EventCard extends StatelessWidget {
   const _EventCard({
     required this.icon,
@@ -715,7 +614,6 @@ class _EventCard extends StatelessWidget {
     required this.time,
     required this.place,
   });
-
   final IconData icon;
   final String title;
   final String time;
@@ -809,9 +707,9 @@ class _EventCard extends StatelessWidget {
   }
 }
 
-// =====================================================================
-//  Gallery
-// =====================================================================
+// ============================================================================
+//  Gallery — 1.6 flip cards + 1.10 photo viewer
+// ============================================================================
 class _Gallery extends StatelessWidget {
   const _Gallery();
 
@@ -831,6 +729,14 @@ class _Gallery extends StatelessWidget {
     Icons.nightlight_round,
   ];
 
+  static const List<String> _captions = [
+    'The day we met',
+    'First trip together',
+    'The proposal',
+    'Engagement day',
+    'Laughing at midnight',
+  ];
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -843,62 +749,23 @@ class _Gallery extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 14),
         itemBuilder: (context, i) {
           final colors = _gradients[i];
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(22),
-            child: SizedBox(
-              width: 150,
-              height: 210,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Gradient placeholder / base
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: colors,
-                      ),
-                    ),
-                    child: Center(
-                      child: Icon(
-                        _icons[i],
-                        size: 34,
-                        color: Colors.white.withValues(alpha: .35),
-                      ),
+          final url = 'https://picsum.photos/seed/wedding$i/400/600';
+          return FlipCard(
+            front: _GalleryFront(url: url, colors: colors, icon: _icons[i]),
+            back: _GalleryBack(
+              caption: _captions[i],
+              colors: colors,
+              onView: () {
+                Navigator.of(context).push(
+                  PhotoViewerRoute(
+                    page: PhotoViewer(
+                      imageUrl: url,
+                      caption: _captions[i],
+                      fallbackColors: colors,
                     ),
                   ),
-
-                  // Optional real photo (falls back gracefully offline)
-                  Image.network(
-                    'https://picsum.photos/seed/wedding$i/400/600',
-                    fit: BoxFit.cover,
-                    loadingBuilder: (c, child, progress) =>
-                        progress == null ? child : const SizedBox.shrink(),
-                    errorBuilder: (c, e, s) => const SizedBox.shrink(),
-                  ),
-
-                  // Border + bottom vignette
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: AppColors.gold.withValues(alpha: .35),
-                        width: 1.2,
-                      ),
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: .35),
-                        ],
-                        stops: const [0.55, 1.0],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           );
         },
@@ -907,12 +774,166 @@ class _Gallery extends StatelessWidget {
   }
 }
 
-// =====================================================================
+class _GalleryFront extends StatelessWidget {
+  const _GalleryFront({
+    required this.url,
+    required this.colors,
+    required this.icon,
+  });
+  final String url;
+  final List<Color> colors;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: colors,
+            ),
+          ),
+          child: Center(
+            child: Icon(
+              icon,
+              size: 34,
+              color: Colors.white.withValues(alpha: .35),
+            ),
+          ),
+        ),
+        Image.network(
+          url,
+          fit: BoxFit.cover,
+          loadingBuilder: (_, child, progress) =>
+              progress == null ? child : const SizedBox.shrink(),
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: AppColors.gold.withValues(alpha: .35),
+              width: 1.2,
+            ),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.transparent, Colors.black.withValues(alpha: .35)],
+              stops: const [0.55, 1.0],
+            ),
+          ),
+        ),
+        // Hint icon
+        Positioned(
+          top: 8,
+          right: 8,
+          child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.black.withValues(alpha: .4),
+              border: Border.all(color: AppColors.gold.withValues(alpha: .4)),
+            ),
+            child: const Icon(Icons.flip, size: 12, color: AppColors.gold),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GalleryBack extends StatelessWidget {
+  const _GalleryBack({
+    required this.caption,
+    required this.colors,
+    required this.onView,
+  });
+  final String caption;
+  final List<Color> colors;
+  final VoidCallback onView;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors[0].withValues(alpha: .9),
+            colors[1].withValues(alpha: .7),
+            AppColors.plumDark,
+          ],
+        ),
+        border: Border.all(
+          color: AppColors.gold.withValues(alpha: .5),
+          width: 1.2,
+        ),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const SizedBox(height: 8),
+          const Icon(Icons.favorite, color: AppColors.gold, size: 26),
+          Expanded(
+            child: Center(
+              child: Text(
+                caption,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Georgia',
+                  fontFamilyFallback: ['Times New Roman', 'serif'],
+                  fontSize: 14,
+                  fontStyle: FontStyle.italic,
+                  color: AppColors.cream,
+                  letterSpacing: 0.5,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ),
+          GestureDetector(
+            onTap: onView,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.gold.withValues(alpha: .6)),
+                color: AppColors.gold.withValues(alpha: .12),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.zoom_out_map, size: 11, color: AppColors.gold),
+                  SizedBox(width: 6),
+                  Text(
+                    'VIEW',
+                    style: TextStyle(
+                      color: AppColors.gold,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
 //  Shimmer RSVP button
-// =====================================================================
+// ============================================================================
 class _ShimmerButton extends StatefulWidget {
   const _ShimmerButton({required this.label, required this.onTap});
-
   final String label;
   final VoidCallback onTap;
 
@@ -961,7 +982,7 @@ class _ShimmerButtonState extends State<_ShimmerButton>
           borderRadius: BorderRadius.circular(30),
           child: AnimatedBuilder(
             animation: _c,
-            builder: (context, child) {
+            builder: (_, child) {
               return ShaderMask(
                 blendMode: BlendMode.srcATop,
                 shaderCallback: (bounds) {
@@ -980,10 +1001,10 @@ class _ShimmerButtonState extends State<_ShimmerButton>
                 child: child,
               );
             },
-            child: const Center(
+            child: Center(
               child: Text(
-                'RSVP',
-                style: TextStyle(
+                widget.label,
+                style: const TextStyle(
                   color: Color(0xFF2B0B1E),
                   fontWeight: FontWeight.w700,
                   letterSpacing: 4,
@@ -998,9 +1019,9 @@ class _ShimmerButtonState extends State<_ShimmerButton>
   }
 }
 
-// =====================================================================
-//  RSVP bottom sheet
-// =====================================================================
+// ============================================================================
+//  RSVP sheet
+// ============================================================================
 void _showRsvpSheet(BuildContext context) {
   showModalBottomSheet<void>(
     context: context,
@@ -1012,11 +1033,9 @@ void _showRsvpSheet(BuildContext context) {
 
 class _RsvpSheet extends StatelessWidget {
   const _RsvpSheet();
-
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
-
     return Container(
       padding: EdgeInsets.fromLTRB(24, 14, 24, 28 + bottomInset),
       decoration: BoxDecoration(
@@ -1061,9 +1080,9 @@ class _RsvpSheet extends StatelessWidget {
             label: 'Joyfully Accept',
             filled: true,
             onTap: () {
-              final messenger = ScaffoldMessenger.of(context);
+              final m = ScaffoldMessenger.of(context);
               Navigator.of(context).pop();
-              messenger.showSnackBar(
+              m.showSnackBar(
                 const SnackBar(
                   backgroundColor: Color(0xFF3B0C22),
                   content: Text(
@@ -1079,9 +1098,9 @@ class _RsvpSheet extends StatelessWidget {
             label: 'Regretfully Decline',
             filled: false,
             onTap: () {
-              final messenger = ScaffoldMessenger.of(context);
+              final m = ScaffoldMessenger.of(context);
               Navigator.of(context).pop();
-              messenger.showSnackBar(
+              m.showSnackBar(
                 const SnackBar(
                   backgroundColor: Color(0xFF3B0C22),
                   content: Text(
@@ -1104,7 +1123,6 @@ class _SheetButton extends StatelessWidget {
     required this.filled,
     required this.onTap,
   });
-
   final String label;
   final bool filled;
   final VoidCallback onTap;
@@ -1130,7 +1148,6 @@ class _SheetButton extends StatelessWidget {
               : null,
           border: filled
               ? null
-              // ignore: deprecated_member_use
               : Border.all(color: AppColors.gold.withValues(alpha: .5)),
         ),
         child: Text(
@@ -1147,12 +1164,11 @@ class _SheetButton extends StatelessWidget {
   }
 }
 
-// =====================================================================
+// ============================================================================
 //  Footer
-// =====================================================================
+// ============================================================================
 class _Footer extends StatelessWidget {
   const _Footer();
-
   @override
   Widget build(BuildContext context) {
     return Column(
