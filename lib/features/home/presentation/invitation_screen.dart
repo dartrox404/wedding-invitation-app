@@ -176,7 +176,7 @@ class _InvitationScreenState extends State<InvitationScreen> {
                             'Your presence would make our day complete.\nKindly respond before 1st December.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: AppColors.cream.withOpacity(0.62),
+                              color: AppColors.cream.withValues(alpha: .62),
                               fontSize: 12,
                               height: 1.9,
                               letterSpacing: 1.1,
@@ -256,7 +256,10 @@ class _Background extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: RadialGradient(
-                colors: [AppColors.gold.withOpacity(0.18), Colors.transparent],
+                colors: [
+                  AppColors.gold.withValues(alpha: .18),
+                  Colors.transparent,
+                ],
                 stops: const [0.0, 1.0],
               ),
             ),
@@ -271,7 +274,7 @@ class _Background extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: RadialGradient(
                 colors: [
-                  const Color(0xFF8A2A52).withOpacity(0.22),
+                  const Color(0xFF8A2A52).withValues(alpha: .22),
                   Colors.transparent,
                 ],
                 stops: const [0.0, 1.0],
@@ -303,7 +306,7 @@ class _Header extends StatelessWidget {
           Text(
             'TOGETHER WITH THEIR FAMILIES',
             style: TextStyle(
-              color: AppColors.rose.withOpacity(0.85),
+              color: AppColors.rose.withValues(alpha: .85),
               fontSize: 10.5,
               letterSpacing: 3.2,
               fontWeight: FontWeight.w500,
@@ -320,7 +323,7 @@ class _Header extends StatelessWidget {
                 fontFamilyFallback: const ['Times New Roman', 'serif'],
                 fontSize: 30,
                 fontStyle: FontStyle.italic,
-                color: AppColors.gold.withOpacity(0.85),
+                color: AppColors.gold.withValues(alpha: .85),
               ),
             ),
           ),
@@ -333,7 +336,7 @@ class _Header extends StatelessWidget {
             'AT THE CELEBRATION OF THEIR MARRIAGE',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: AppColors.cream.withOpacity(0.66),
+              color: AppColors.cream.withValues(alpha: .66),
               fontSize: 11,
               height: 1.95,
               letterSpacing: 1.6,
@@ -356,7 +359,7 @@ class _ArchOrnament extends StatelessWidget {
       width: 7,
       height: 7,
       decoration: BoxDecoration(
-        color: AppColors.gold.withOpacity(0.7),
+        color: AppColors.gold.withValues(alpha: .7),
         borderRadius: BorderRadius.circular(1),
       ),
     ),
@@ -376,15 +379,15 @@ class _ArchOrnament extends StatelessWidget {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(44)),
             border: Border.all(
               // ignore: deprecated_member_use
-              color: AppColors.gold.withOpacity(0.65),
+              color: AppColors.gold.withValues(alpha: .65),
               width: 1.3,
             ),
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                AppColors.gold.withOpacity(0.20),
-                AppColors.gold.withOpacity(0.02),
+                AppColors.gold.withValues(alpha: .20),
+                AppColors.gold.withValues(alpha: .02),
               ],
             ),
           ),
@@ -447,7 +450,10 @@ class _HeartDivider extends StatelessWidget {
           height: 1,
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [Colors.transparent, AppColors.gold.withOpacity(0.7)],
+              colors: [
+                Colors.transparent,
+                AppColors.gold.withValues(alpha: .7),
+              ],
             ),
           ),
         ),
@@ -456,7 +462,7 @@ class _HeartDivider extends StatelessWidget {
           child: Icon(
             Icons.favorite,
             size: 13,
-            color: AppColors.gold.withOpacity(0.9),
+            color: AppColors.gold.withValues(alpha: .9),
           ),
         ),
         Container(
@@ -464,7 +470,10 @@ class _HeartDivider extends StatelessWidget {
           height: 1,
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [AppColors.gold.withOpacity(0.7), Colors.transparent],
+              colors: [
+                AppColors.gold.withValues(alpha: .7),
+                Colors.transparent,
+              ],
             ),
           ),
         ),
@@ -484,11 +493,11 @@ class _DatePill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(40),
-        border: Border.all(color: AppColors.gold.withOpacity(0.5)),
+        border: Border.all(color: AppColors.gold.withValues(alpha: .5)),
         gradient: LinearGradient(
           colors: [
-            AppColors.gold.withOpacity(0.16),
-            AppColors.gold.withOpacity(0.04),
+            AppColors.gold.withValues(alpha: .16),
+            AppColors.gold.withValues(alpha: .04),
           ],
         ),
       ),
@@ -598,18 +607,18 @@ class _Unit extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.gold.withOpacity(0.28)),
+            border: Border.all(color: AppColors.gold.withValues(alpha: .28)),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Colors.white.withOpacity(0.10),
-                Colors.white.withOpacity(0.02),
+                Colors.white.withValues(alpha: .10),
+                Colors.white.withValues(alpha: .02),
               ],
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.35),
+                color: Colors.black.withValues(alpha: .35),
                 blurRadius: 14,
                 offset: const Offset(0, 8),
               ),
@@ -647,7 +656,7 @@ class _Unit extends StatelessWidget {
           style: TextStyle(
             fontSize: 9.5,
             letterSpacing: 2,
-            color: AppColors.rose.withOpacity(0.8),
+            color: AppColors.rose.withValues(alpha: .8),
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -669,7 +678,11 @@ class _SectionTitle extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Container(width: 34, height: 1, color: AppColors.gold.withOpacity(0.5)),
+        Container(
+          width: 34,
+          height: 1,
+          color: AppColors.gold.withValues(alpha: .5),
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Text(
@@ -682,7 +695,11 @@ class _SectionTitle extends StatelessWidget {
             ),
           ),
         ),
-        Container(width: 34, height: 1, color: AppColors.gold.withOpacity(0.5)),
+        Container(
+          width: 34,
+          height: 1,
+          color: AppColors.gold.withValues(alpha: .5),
+        ),
       ],
     );
   }
@@ -710,13 +727,13 @@ class _EventCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.gold.withOpacity(0.22)),
+        border: Border.all(color: AppColors.gold.withValues(alpha: .22)),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Colors.white.withOpacity(0.06),
-            Colors.white.withOpacity(0.015),
+            Colors.white.withValues(alpha: .06),
+            Colors.white.withValues(alpha: .015),
           ],
         ),
       ),
@@ -730,11 +747,11 @@ class _EventCard extends StatelessWidget {
               shape: BoxShape.circle,
               gradient: LinearGradient(
                 colors: [
-                  AppColors.gold.withOpacity(0.30),
-                  AppColors.gold.withOpacity(0.06),
+                  AppColors.gold.withValues(alpha: .30),
+                  AppColors.gold.withValues(alpha: .06),
                 ],
               ),
-              border: Border.all(color: AppColors.gold.withOpacity(0.45)),
+              border: Border.all(color: AppColors.gold.withValues(alpha: .45)),
             ),
             child: Icon(icon, color: AppColors.gold, size: 22),
           ),
@@ -777,7 +794,7 @@ class _EventCard extends StatelessWidget {
                 Text(
                   place,
                   style: TextStyle(
-                    color: AppColors.cream.withOpacity(0.66),
+                    color: AppColors.cream.withValues(alpha: .66),
                     fontSize: 12,
                     height: 1.7,
                     letterSpacing: 0.4,
@@ -847,7 +864,7 @@ class _Gallery extends StatelessWidget {
                       child: Icon(
                         _icons[i],
                         size: 34,
-                        color: Colors.white.withOpacity(0.35),
+                        color: Colors.white.withValues(alpha: .35),
                       ),
                     ),
                   ),
@@ -866,7 +883,7 @@ class _Gallery extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(22),
                       border: Border.all(
-                        color: AppColors.gold.withOpacity(0.35),
+                        color: AppColors.gold.withValues(alpha: .35),
                         width: 1.2,
                       ),
                       gradient: LinearGradient(
@@ -874,7 +891,7 @@ class _Gallery extends StatelessWidget {
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          Colors.black.withOpacity(0.35),
+                          Colors.black.withValues(alpha: .35),
                         ],
                         stops: const [0.55, 1.0],
                       ),
@@ -934,7 +951,7 @@ class _ShimmerButtonState extends State<_ShimmerButton>
           ),
           boxShadow: [
             BoxShadow(
-              color: AppColors.gold.withOpacity(0.35),
+              color: AppColors.gold.withValues(alpha: .35),
               blurRadius: 22,
               offset: const Offset(0, 10),
             ),
@@ -954,7 +971,7 @@ class _ShimmerButtonState extends State<_ShimmerButton>
                   return LinearGradient(
                     colors: [
                       Colors.transparent,
-                      Colors.white.withOpacity(0.65),
+                      Colors.white.withValues(alpha: .65),
                       Colors.transparent,
                     ],
                     stops: const [0.42, 0.5, 0.58],
@@ -1005,7 +1022,7 @@ class _RsvpSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF230814),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: AppColors.gold.withOpacity(0.25)),
+        border: Border.all(color: AppColors.gold.withValues(alpha: .25)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1014,7 +1031,7 @@ class _RsvpSheet extends StatelessWidget {
             width: 44,
             height: 4,
             decoration: BoxDecoration(
-              color: AppColors.gold.withOpacity(0.35),
+              color: AppColors.gold.withValues(alpha: .35),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -1034,7 +1051,7 @@ class _RsvpSheet extends StatelessWidget {
             'Kindly let us know so we can save your seat.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: AppColors.cream.withOpacity(0.6),
+              color: AppColors.cream.withValues(alpha: .6),
               fontSize: 12,
               height: 1.7,
             ),
@@ -1114,7 +1131,7 @@ class _SheetButton extends StatelessWidget {
           border: filled
               ? null
               // ignore: deprecated_member_use
-              : Border.all(color: AppColors.gold.withOpacity(0.5)),
+              : Border.all(color: AppColors.gold.withValues(alpha: .5)),
         ),
         child: Text(
           label,
@@ -1149,7 +1166,7 @@ class _Footer extends StatelessWidget {
             fontFamilyFallback: const ['Times New Roman', 'serif'],
             fontSize: 16,
             letterSpacing: 5,
-            color: AppColors.gold.withOpacity(0.85),
+            color: AppColors.gold.withValues(alpha: .85),
           ),
         ),
         const SizedBox(height: 8),
@@ -1158,7 +1175,7 @@ class _Footer extends StatelessWidget {
           style: TextStyle(
             fontSize: 10,
             letterSpacing: 2.5,
-            color: AppColors.rose.withOpacity(0.55),
+            color: AppColors.rose.withValues(alpha: .55),
           ),
         ),
       ],

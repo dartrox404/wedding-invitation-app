@@ -204,15 +204,21 @@ class _DoorPanel extends StatelessWidget {
         ),
         border: Border(
           right: isLeft
-              ? BorderSide(color: AppColors.gold.withOpacity(0.35), width: 1)
+              ? BorderSide(
+                  color: AppColors.gold.withValues(alpha: .35),
+                  width: 1,
+                )
               : BorderSide.none,
           left: !isLeft
-              ? BorderSide(color: AppColors.gold.withOpacity(0.35), width: 1)
+              ? BorderSide(
+                  color: AppColors.gold.withValues(alpha: .35),
+                  width: 1,
+                )
               : BorderSide.none,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.55),
+            color: Colors.black.withValues(alpha: .55),
             blurRadius: 26,
             spreadRadius: 2,
           ),
@@ -233,7 +239,7 @@ class _DoorPanel extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: AppColors.gold.withOpacity(0.35),
+                  color: AppColors.gold.withValues(alpha: .35),
                   width: 1.2,
                 ),
               ),
@@ -252,7 +258,7 @@ class _DoorPanel extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: AppColors.gold.withOpacity(0.18),
+                  color: AppColors.gold.withValues(alpha: .18),
                   width: 1,
                 ),
               ),
@@ -289,7 +295,7 @@ class _DoorPanel extends StatelessWidget {
                   width: 7,
                   height: 7,
                   decoration: BoxDecoration(
-                    color: AppColors.gold.withOpacity(0.55),
+                    color: AppColors.gold.withValues(alpha: .55),
                     borderRadius: BorderRadius.circular(1),
                   ),
                 ),
@@ -319,7 +325,7 @@ class _DoorPanel extends StatelessWidget {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.6),
+                      color: Colors.black.withValues(alpha: .6),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),
@@ -359,8 +365,8 @@ class _Glow extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: RadialGradient(
             colors: [
-              AppColors.goldLight.withOpacity(0.55),
-              AppColors.gold.withOpacity(0.20),
+              AppColors.goldLight.withValues(alpha: .55),
+              AppColors.gold.withValues(alpha: .20),
               Colors.transparent,
             ],
             stops: const [0.0, 0.42, 1.0],
@@ -384,14 +390,14 @@ class _Hint extends StatelessWidget {
       children: [
         Icon(
           Icons.expand_more,
-          color: AppColors.gold.withOpacity(0.95),
+          color: AppColors.gold.withValues(alpha: .95),
           size: 24,
         ),
         const SizedBox(height: 6),
         Text(
           'TAP TO OPEN',
           style: TextStyle(
-            color: AppColors.gold.withOpacity(0.95),
+            color: AppColors.gold.withValues(alpha: .95),
             fontSize: 11,
             letterSpacing: 4,
             fontWeight: FontWeight.w600,
