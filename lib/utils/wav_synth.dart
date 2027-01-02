@@ -82,21 +82,37 @@ class WavSynth {
   // 2.1 — Warm audible ambient pad (Fmaj7, seamless 8s loop)
   static Uint8List ambientPad({
     double durationSec = 8.0,
-    double baseFreq = 174.61, // F3
+    double baseFreq = 174.61,
   }) {
     return generate(
       durationSec: durationSec,
       sampleFn: (t, progress) {
-        // LFO 0.125 Hz -> exactly 1 cycle in 8s for seamless loop
         final lfo = 0.72 + 0.28 * math.sin(2 * math.pi * 0.125 * t);
-        final f1 = math.sin(2 * math.pi * baseFreq * 1.00 * t) * 0.30; // F3
-        final f2 = math.sin(2 * math.pi * baseFreq * 1.2599 * t) * 0.22; // A3
-        final f3 = math.sin(2 * math.pi * baseFreq * 1.4983 * t) * 0.20; // C4
-        final f4 = math.sin(2 * math.pi * baseFreq * 1.8877 * t) * 0.14; // E4
-        final f5 = math.sin(2 * math.pi * baseFreq * 2.00 * t) * 0.12; // F4
+        final f1 = math.sin(2 * math.pi * baseFreq * 1.00 * t) * 0.30;
+        final f2 = math.sin(2 * math.pi * baseFreq * 1.2599 * t) * 0.22;
+        final f3 = math.sin(2 * math.pi * baseFreq * 1.4983 * t) * 0.20;
+        final f4 = math.sin(2 * math.pi * baseFreq * 1.8877 * t) * 0.14;
+        final f5 = math.sin(2 * math.pi * baseFreq * 2.00 * t) * 0.12;
         final fadeIn = math.min(1.0, progress * 18);
         final fadeOut = math.min(1.0, (1 - progress) * 18);
         return (f1 + f2 + f3 + f4 + f5) * lfo * fadeIn * fadeOut * 0.85;
+      },
+    );
+  }
+
+  // 2.4 — Soft woodblock-like countdown tick
+  static Uint8List tick({double durationSec = 0.07}) {
+    return generate(
+      durationSec: durationSec,
+      sampleFn: (t, progress) {
+        final env = math.pow(1 - progress, 3.5).toDouble();
+        final attack = math.min(1.0, t * 300);
+        final body = math.sin(2 * math.pi * (980 - progress * 300) * t) * 0.6;
+        final click =
+            math.sin(2 * math.pi * 2200 * t) *
+            0.25 *
+            math.pow(1 - progress, 7.0);
+        return (body + click) * env * attack * 0.55;
       },
     );
   }

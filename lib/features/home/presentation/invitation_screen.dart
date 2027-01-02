@@ -5,6 +5,7 @@ import 'package:wedding_app/app/colors.dart';
 import 'package:wedding_app/core/routes/transitions.dart';
 import 'package:wedding_app/core/services/audio_service.dart';
 import 'package:wedding_app/core/services/haptic_service.dart';
+import 'package:wedding_app/core/services/preferences_service.dart';
 import 'package:wedding_app/widgets/animated_gold_name.dart';
 import 'package:wedding_app/widgets/flip_card.dart';
 import 'package:wedding_app/widgets/monogram.dart';
@@ -151,7 +152,12 @@ class _InvitationScreenState extends State<InvitationScreen> {
                   Reveal(
                     trigger: _scroll,
                     delay: const Duration(milliseconds: 120),
-                    child: _Countdown(target: _target),
+                    child: _Countdown(
+                      target: _target,
+                      active: widget.active,
+                      doorProgress: widget.doorProgress,
+                      scrollController: _scroll,
+                    ),
                   ),
                   const SizedBox(height: 46),
                   Reveal(
@@ -208,7 +214,7 @@ class _InvitationScreenState extends State<InvitationScreen> {
                             'Your presence would make our day complete.\nKindly respond before 1st December.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: AppColors.cream.withOpacity(0.62),
+                              color: AppColors.cream.withValues(alpha: .62),
                               fontSize: 12,
                               height: 1.9,
                               letterSpacing: 1.1,
@@ -476,8 +482,18 @@ class _DatePill extends StatelessWidget {
 //  Countdown (with 2.4 tick haptic)
 // ============================================================================
 class _Countdown extends StatefulWidget {
-  const _Countdown({required this.target});
+  const _Countdown({
+    required this.target,
+    this.active = true,
+    this.doorProgress,
+    this.scrollController,
+  });
+
   final DateTime target;
+  final bool active;
+  final Animation<double>? doorProgress;
+  final ScrollController? scrollController;
+
   @override
   State<_Countdown> createState() => _CountdownState();
 }
@@ -499,8 +515,21 @@ class _CountdownState extends State<_Countdown> {
     final next = diff.isNegative ? Duration.zero : diff;
 
     if (next.inSeconds != _remaining.inSeconds) {
-      HapticService.instance.countdownTick();
+      final doorOpen =
+          widget.doorProgress == null || widget.doorProgress!.value >= 0.72;
+      final scrolledAway =
+          widget.scrollController != null &&
+          widget.scrollController!.hasClients &&
+          widget.scrollController!.offset > 650;
+      final shouldSignal =
+          widget.active && doorOpen && !scrolledAway && next.inSeconds > 0;
+
+      if (shouldSignal && PreferencesService.instance.countdownTicks) {
+        AudioService.instance.playCountdownTick();
+        HapticService.instance.countdownTick();
+      }
     }
+
     setState(() => _remaining = next);
   }
 

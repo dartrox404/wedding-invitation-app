@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:wedding_app/app/colors.dart';
 import 'package:wedding_app/core/services/audio_service.dart';
@@ -18,8 +19,7 @@ class DoorScreen extends StatefulWidget {
   State<DoorScreen> createState() => _DoorScreenState();
 }
 
-class _DoorScreenState extends State<DoorScreen>
-    with TickerProviderStateMixin {
+class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
   late final AnimationController _doorCtrl;
   late final AnimationController _pulseCtrl;
   late final Animation<double> _doorCurve;
@@ -34,6 +34,11 @@ class _DoorScreenState extends State<DoorScreen>
   @override
   void initState() {
     super.initState();
+
+    // Re-apply audio context once the engine is fully attached.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AudioService.instance.ensureAudioContext();
+    });
 
     _doorCtrl = AnimationController(
       vsync: this,
@@ -84,12 +89,17 @@ class _DoorScreenState extends State<DoorScreen>
       _burst = true;
     });
 
-    // 2.3 heavy haptic + 2.2 creak + 2.1 ambient music by default
+    // 2.3 heavy haptic + 2.2 creak SFX
     HapticService.instance.doorTap();
     AudioService.instance.playDoorCreak();
-    AudioService.instance.setShouldPlayMusic(true);
 
     _doorCtrl.forward(from: 0);
+
+    // 2.1 Start ambient music shortly after the creak begins.
+    // The small delay avoids first-play audio-focus contention on Android.
+    Future.delayed(const Duration(milliseconds: 250), () {
+      if (mounted) AudioService.instance.setShouldPlayMusic(true);
+    });
   }
 
   @override
@@ -131,8 +141,8 @@ class _DoorScreenState extends State<DoorScreen>
                 final open = _doorCurve.value;
                 final pulse =
                     0.5 + 0.5 * math.sin(_pulseCtrl.value * math.pi * 2);
-                final opacity =
-                    (open * 0.9 + (open < 0.05 ? pulse * 0.10 : 0)).clamp(0.0, 1.0);
+                final opacity = (open * 0.9 + (open < 0.05 ? pulse * 0.10 : 0))
+                    .clamp(0.0, 1.0);
                 if (opacity <= 0.01) return const SizedBox.shrink();
                 return IgnorePointer(
                   child: Opacity(
@@ -194,7 +204,11 @@ class _DoorScreenState extends State<DoorScreen>
                 builder: (_, __) {
                   final flyT = CurvedAnimation(
                     parent: _doorCtrl,
-                    curve: const Interval(0.14, 0.76, curve: Curves.easeInOutCubic),
+                    curve: const Interval(
+                      0.14,
+                      0.76,
+                      curve: Curves.easeInOutCubic,
+                    ),
                   ).value;
 
                   final align = Alignment.lerp(
@@ -205,8 +219,7 @@ class _DoorScreenState extends State<DoorScreen>
                   final diameter = 96.0 + (44.0 - 96.0) * flyT;
 
                   // Fade out flying seal right as header seal settles
-                  final opacity =
-                      _doorCtrl.value >= 0.76 ? 0.0 : 1.0;
+                  final opacity = _doorCtrl.value >= 0.76 ? 0.0 : 1.0;
 
                   return IgnorePointer(
                     child: Align(
@@ -233,7 +246,8 @@ class _DoorScreenState extends State<DoorScreen>
                 animation: Listenable.merge([_doorCurve, _pulseCtrl]),
                 builder: (_, __) {
                   final t = _doorCurve.value;
-                  final opacity = (1 - t * 7).clamp(0.0, 1.0) *
+                  final opacity =
+                      (1 - t * 7).clamp(0.0, 1.0) *
                       (0.72 + 0.28 * _pulseCtrl.value);
                   if (opacity <= 0.01) return const SizedBox.shrink();
                   return Positioned(
@@ -318,10 +332,16 @@ class _DoorPanel extends StatelessWidget {
         ),
         border: Border(
           right: isLeft
-              ? BorderSide(color: AppColors.gold.withValues(alpha: .45), width: 1.2)
+              ? BorderSide(
+                  color: AppColors.gold.withValues(alpha: .45),
+                  width: 1.2,
+                )
               : BorderSide.none,
           left: !isLeft
-              ? BorderSide(color: AppColors.gold.withValues(alpha: .45), width: 1.2)
+              ? BorderSide(
+                  color: AppColors.gold.withValues(alpha: .45),
+                  width: 1.2,
+                )
               : BorderSide.none,
         ),
       ),
@@ -351,9 +371,7 @@ class _DoorPanel extends StatelessWidget {
               width: 12,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  begin: isLeft
-                      ? Alignment.centerLeft
-                      : Alignment.centerRight,
+                  begin: isLeft ? Alignment.centerLeft : Alignment.centerRight,
                   end: isLeft ? Alignment.centerRight : Alignment.centerLeft,
                   colors: [
                     Colors.transparent,

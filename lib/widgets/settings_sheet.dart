@@ -152,7 +152,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
           _ToggleRow(
             icon: Icons.timer_outlined,
             title: 'Countdown Ticks',
-            subtitle: 'Vibrate once per second on the countdown',
+            subtitle: 'Subtle tick sound & vibration each second',
             value: _countdownTicks,
             onChanged: _toggleCountdown,
           ),
