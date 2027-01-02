@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:wedding_app/app/colors.dart';
 import 'package:wedding_app/core/routes/transitions.dart';
+import 'package:wedding_app/core/services/audio_service.dart';
+import 'package:wedding_app/core/services/haptic_service.dart';
 import 'package:wedding_app/widgets/monogram.dart';
 import 'package:wedding_app/widgets/particle_burst.dart';
 
@@ -46,6 +48,11 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
 
   Future<void> _open() async {
     if (_opening) return;
+
+    // 2.3 — heavy haptic + 2.2 — creak SFX
+    HapticService.instance.doorTap();
+    AudioService.instance.playDoorCreak();
+
     setState(() {
       _opening = true;
       _burst = true;
@@ -53,6 +60,10 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
 
     await _doorCtrl.forward();
     if (!mounted) return;
+
+    // 2.3 — soft haptic on open complete + 2.2 — golden chime
+    HapticService.instance.doorOpened();
+    AudioService.instance.playDoorChime();
 
     await Future.delayed(const Duration(milliseconds: 90));
     if (!mounted) return;

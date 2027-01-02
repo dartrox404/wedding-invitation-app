@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:wedding_app/app/colors.dart';
 import 'package:wedding_app/core/routes/transitions.dart';
+import 'package:wedding_app/core/services/audio_service.dart';
+import 'package:wedding_app/core/services/haptic_service.dart';
 import 'package:wedding_app/widgets/animated_gold_name.dart';
 import 'package:wedding_app/widgets/flip_card.dart';
 import 'package:wedding_app/widgets/monogram.dart';
 import 'package:wedding_app/widgets/petals.dart';
 import 'package:wedding_app/widgets/reveal.dart';
 import 'package:wedding_app/widgets/scroll_timeline.dart';
+import 'package:wedding_app/widgets/settings_sheet.dart';
 import 'package:wedding_app/widgets/sparkles.dart';
 
 import 'photo_viewer.dart';
@@ -53,10 +56,14 @@ class _InvitationScreenState extends State<InvitationScreen> {
   void initState() {
     super.initState();
     _target = _computeWeddingDate();
+    // 2.1 — start ambient music when the invitation appears
+    AudioService.instance.setShouldPlayMusic(true);
   }
 
   @override
   void dispose() {
+    // 2.1 — stop music when leaving
+    AudioService.instance.setShouldPlayMusic(false);
     _scroll.dispose();
     super.dispose();
   }
@@ -89,6 +96,17 @@ class _InvitationScreenState extends State<InvitationScreen> {
 
           // 1.7 — Ambient floating sparkles
           const Sparkles(),
+          // 2.5 — Settings button (top-right)
+          Positioned(
+            top: 0,
+            right: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8, right: 12),
+                child: const SettingsButton(),
+              ),
+            ),
+          ),
 
           // Content
           SafeArea(
@@ -452,7 +470,14 @@ class _CountdownState extends State<_Countdown> {
   void _tick() {
     final diff = widget.target.difference(DateTime.now());
     if (!mounted) return;
-    setState(() => _remaining = diff.isNegative ? Duration.zero : diff);
+    final next = diff.isNegative ? Duration.zero : diff;
+
+    // 2.4 — fire haptic only when seconds actually change
+    if (next.inSeconds != _remaining.inSeconds) {
+      HapticService.instance.countdownTick();
+    }
+
+    setState(() => _remaining = next);
   }
 
   @override
@@ -759,6 +784,7 @@ class _Gallery extends StatelessWidget {
               caption: _captions[i],
               colors: colors,
               onView: () {
+                HapticService.instance.light();
                 Navigator.of(context).push(
                   PhotoViewerRoute(
                     page: PhotoViewer(
@@ -1026,6 +1052,7 @@ class _ShimmerButtonState extends State<_ShimmerButton>
 //  RSVP sheet
 // ============================================================================
 void _showRsvpSheet(BuildContext context) {
+  HapticService.instance.selection();
   showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
@@ -1082,7 +1109,9 @@ class _RsvpSheet extends StatelessWidget {
           _SheetButton(
             label: 'Joyfully Accept',
             filled: true,
-            onTap: () {
+            // Accept
+            onTap: () async {
+              await HapticService.instance.success();
               final m = ScaffoldMessenger.of(context);
               Navigator.of(context).pop();
               m.showSnackBar(
@@ -1100,7 +1129,9 @@ class _RsvpSheet extends StatelessWidget {
           _SheetButton(
             label: 'Regretfully Decline',
             filled: false,
-            onTap: () {
+            // Decline
+            onTap: () async {
+              await HapticService.instance.declined();
               final m = ScaffoldMessenger.of(context);
               Navigator.of(context).pop();
               m.showSnackBar(

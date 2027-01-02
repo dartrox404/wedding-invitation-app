@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wedding_app/core/services/haptic_service.dart';
 
 /// Tap-to-flip 3D photo card.
 class FlipCard extends StatefulWidget {
@@ -43,6 +44,7 @@ class _FlipCardState extends State<FlipCard>
   }
 
   void _toggle() {
+    HapticService.instance.selection();
     _ctrl.value < 0.5 ? _ctrl.forward() : _ctrl.reverse();
   }
 
