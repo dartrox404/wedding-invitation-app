@@ -3,9 +3,11 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 /// Ambient floating golden sparkles for depth.
+/// Uses CustomPainter repaint listener — zero widget rebuilds.
 class Sparkles extends StatefulWidget {
-  const Sparkles({super.key, this.count = 34});
+  const Sparkles({super.key, this.count = 34, this.active = true});
   final int count;
+  final bool active;
 
   @override
   State<Sparkles> createState() => _SparklesState();
@@ -17,6 +19,7 @@ class _SparklesState extends State<Sparkles>
   late final List<_Sparkle> _sparkles;
   final math.Random _rng = math.Random();
   DateTime? _last;
+  bool _started = false;
 
   @override
   void initState() {
@@ -36,6 +39,19 @@ class _SparklesState extends State<Sparkles>
       vsync: this,
       duration: const Duration(seconds: 1),
     )..addListener(_tick);
+    if (widget.active) _start();
+  }
+
+  @override
+  void didUpdateWidget(covariant Sparkles old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _start();
+  }
+
+  void _start() {
+    if (_started) return;
+    _started = true;
+    _last = null;
     _ctrl.repeat();
   }
 
@@ -45,7 +61,7 @@ class _SparklesState extends State<Sparkles>
       _last = now;
       return;
     }
-    final dt = now.difference(_last!).inMicroseconds / 1e6;
+    final dt = (now.difference(_last!).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = now;
     for (final s in _sparkles) {
       s.y -= s.speedY * dt;
@@ -56,7 +72,7 @@ class _SparklesState extends State<Sparkles>
         s.x = _rng.nextDouble();
       }
     }
-    if (mounted) setState(() {});
+    // No setState() — painter listens to _ctrl directly.
   }
 
   @override
@@ -69,7 +85,7 @@ class _SparklesState extends State<Sparkles>
   Widget build(BuildContext context) {
     return IgnorePointer(
       child: CustomPaint(
-        painter: _SparklePainter(sparkles: _sparkles),
+        painter: _SparklePainter(sparkles: _sparkles, repaint: _ctrl),
         size: Size.infinite,
       ),
     );
@@ -90,7 +106,8 @@ class _Sparkle {
 }
 
 class _SparklePainter extends CustomPainter {
-  _SparklePainter({required this.sparkles});
+  _SparklePainter({required this.sparkles, required Listenable repaint})
+    : super(repaint: repaint);
   final List<_Sparkle> sparkles;
 
   @override
@@ -110,5 +127,5 @@ class _SparklePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SparklePainter old) => true;
+  bool shouldRepaint(covariant _SparklePainter old) => false;
 }

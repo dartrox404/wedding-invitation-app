@@ -3,11 +3,18 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 /// Continuous falling rose petals + golden confetti.
+/// Uses CustomPainter repaint listener — zero widget rebuilds.
 class PetalField extends StatefulWidget {
-  const PetalField({super.key, this.petalCount = 38, this.confettiCount = 16});
+  const PetalField({
+    super.key,
+    this.petalCount = 38,
+    this.confettiCount = 16,
+    this.active = true,
+  });
 
   final int petalCount;
   final int confettiCount;
+  final bool active;
 
   @override
   State<PetalField> createState() => _PetalFieldState();
@@ -19,6 +26,7 @@ class _PetalFieldState extends State<PetalField>
   late final List<_Petal> _petals;
   final math.Random _rng = math.Random();
   DateTime? _last;
+  bool _started = false;
 
   @override
   void initState() {
@@ -31,6 +39,19 @@ class _PetalFieldState extends State<PetalField>
       vsync: this,
       duration: const Duration(seconds: 1),
     )..addListener(_tick);
+    if (widget.active) _start();
+  }
+
+  @override
+  void didUpdateWidget(covariant PetalField old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _start();
+  }
+
+  void _start() {
+    if (_started) return;
+    _started = true;
+    _last = null;
     _ctrl.repeat();
   }
 
@@ -59,7 +80,7 @@ class _PetalFieldState extends State<PetalField>
       _last = now;
       return;
     }
-    final dt = now.difference(_last!).inMicroseconds / 1e6;
+    final dt = (now.difference(_last!).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = now;
     for (final p in _petals) {
       p.y += p.speed * dt;
@@ -70,7 +91,7 @@ class _PetalFieldState extends State<PetalField>
         p.x = _rng.nextDouble();
       }
     }
-    if (mounted) setState(() {});
+    // No setState() — painter listens to _ctrl directly.
   }
 
   @override
@@ -83,7 +104,7 @@ class _PetalFieldState extends State<PetalField>
   Widget build(BuildContext context) {
     return IgnorePointer(
       child: CustomPaint(
-        painter: _PetalPainter(petals: _petals),
+        painter: _PetalPainter(petals: _petals, repaint: _ctrl),
         size: Size.infinite,
       ),
     );
@@ -111,7 +132,8 @@ class _Petal {
 }
 
 class _PetalPainter extends CustomPainter {
-  _PetalPainter({required this.petals});
+  _PetalPainter({required this.petals, required Listenable repaint})
+    : super(repaint: repaint);
   final List<_Petal> petals;
 
   @override
@@ -143,5 +165,5 @@ class _PetalPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PetalPainter old) => true;
+  bool shouldRepaint(covariant _PetalPainter old) => false;
 }

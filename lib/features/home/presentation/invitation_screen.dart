@@ -42,7 +42,21 @@ const List<String> _kWeekdays = [
 ];
 
 class InvitationScreen extends StatefulWidget {
-  const InvitationScreen({super.key});
+  const InvitationScreen({
+    super.key,
+    this.doorProgress,
+    this.active = true,
+    this.embedded = false,
+  });
+
+  /// Door animation progress when hosted inside [DoorScreen].
+  final Animation<double>? doorProgress;
+
+  /// Whether petals/sparkles should animate.
+  final bool active;
+
+  /// If true, screen is rendered inside DoorScreen's stack (no nested music start).
+  final bool embedded;
 
   @override
   State<InvitationScreen> createState() => _InvitationScreenState();
@@ -56,13 +70,17 @@ class _InvitationScreenState extends State<InvitationScreen> {
   void initState() {
     super.initState();
     _target = _computeWeddingDate();
-    // 2.1 — ambient music starts when invitation appears
-    AudioService.instance.setShouldPlayMusic(true);
+    // Start ambient music by default if this screen is opened standalone.
+    if (!widget.embedded) {
+      AudioService.instance.setShouldPlayMusic(true);
+    }
   }
 
   @override
   void dispose() {
-    AudioService.instance.setShouldPlayMusic(false);
+    if (!widget.embedded) {
+      AudioService.instance.setShouldPlayMusic(false);
+    }
     _scroll.dispose();
     super.dispose();
   }
@@ -74,7 +92,7 @@ class _InvitationScreenState extends State<InvitationScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. Background parallax
+          // Background parallax
           AnimatedBuilder(
             animation: _scroll,
             builder: (_, child) {
@@ -90,11 +108,11 @@ class _InvitationScreenState extends State<InvitationScreen> {
             child: const _Background(),
           ),
 
-          // 2. Petals + sparkles (IgnorePointer inside)
-          const PetalField(),
-          const Sparkles(),
+          // Petals + sparkles — optimized, zero setState per frame
+          PetalField(active: widget.active),
+          Sparkles(active: widget.active),
 
-          // 3. Scrollable content
+          // Scrollable content
           SafeArea(
             bottom: false,
             child: SingleChildScrollView(
@@ -104,14 +122,22 @@ class _InvitationScreenState extends State<InvitationScreen> {
               ),
               child: Column(
                 children: [
-                  // Target Hero monogram — NOT wrapped in Reveal so it lands
-                  // at full opacity / exact position immediately.
+                  // Header monogram — appears as flying seal lands (~0.76)
                   Padding(
                     padding: const EdgeInsets.only(top: 26),
-                    child: const Hero(
-                      tag: 'hero-monogram',
-                      flightShuttleBuilder: monogramFlightShuttle,
-                      child: Monogram(diameter: 44),
+                    child: AnimatedBuilder(
+                      animation:
+                          widget.doorProgress ?? kAlwaysCompleteAnimation,
+                      builder: (_, child) {
+                        final visible =
+                            widget.doorProgress == null ||
+                            widget.doorProgress!.value >= 0.76;
+                        return Opacity(
+                          opacity: visible ? 1.0 : 0.0,
+                          child: child,
+                        );
+                      },
+                      child: const Monogram(diameter: 44, showGlow: true),
                     ),
                   ),
                   const SizedBox(height: 22),
@@ -182,7 +208,7 @@ class _InvitationScreenState extends State<InvitationScreen> {
                             'Your presence would make our day complete.\nKindly respond before 1st December.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: AppColors.cream.withValues(alpha: .62),
+                              color: AppColors.cream.withOpacity(0.62),
                               fontSize: 12,
                               height: 1.9,
                               letterSpacing: 1.1,
@@ -205,7 +231,7 @@ class _InvitationScreenState extends State<InvitationScreen> {
             ),
           ),
 
-          // 4. Scroll timeline rail (IgnorePointer)
+          // Scroll timeline rail
           Positioned(
             left: 4,
             top: 90,
@@ -216,15 +242,14 @@ class _InvitationScreenState extends State<InvitationScreen> {
             ),
           ),
 
-          // 5. Settings button — MUST be the LAST child in Stack
-          // so it sits above SingleChildScrollView and receives taps.
+          // Settings button — last in Stack so it always receives taps
           Positioned(
             top: 0,
             right: 0,
             child: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.only(top: 8, right: 12),
-                child: SettingsButton(),
+                child: const SettingsButton(),
               ),
             ),
           ),

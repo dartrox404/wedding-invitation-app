@@ -6,19 +6,11 @@ import 'package:wedding_app/utils/wav_synth.dart';
 import 'preferences_service.dart';
 
 /// Centralized audio — ambient music + door SFX.
-///
-/// If you add real files to `assets/audio/` and register them in
-/// `pubspec.yaml`, the service uses them automatically:
-///   • `assets/audio/ambient_pad.mp3` (or `.wav`)
-///   • `assets/audio/door_chime.mp3`  (or `.wav`)
-///   • `assets/audio/door_creak.mp3`  (or `.wav`)
-///
-/// Otherwise it falls back to the in-memory synthesized sounds.
+/// Auto-detects custom assets in `assets/audio/` and falls back to synth.
 class AudioService {
   AudioService._();
   static final AudioService instance = AudioService._();
 
-  // Change extensions here if you prefer .wav / .m4a / .ogg
   static const String _ambientCandidate = 'audio/ambient_pad.mp3';
   static const String _chimeCandidate = 'audio/door_chime.mp3';
   static const String _creakCandidate = 'audio/door_creak.mp3';
@@ -42,16 +34,34 @@ class AudioService {
     if (_initialized) return;
     _initialized = true;
 
+    // Configure global audio session so music plays by default
+    // (iOS: playback ignores silent switch; Android: media focus).
+    try {
+      await AudioPlayer.global.setAudioContext(
+        AudioContext(
+          android: const AudioContextAndroid(
+            isSpeakerphoneOn: false,
+            stayAwake: false,
+            contentType: AndroidContentType.music,
+            usageType: AndroidUsageType.media,
+            audioFocus: AndroidAudioFocus.gain,
+          ),
+          iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
+        ),
+      );
+    } catch (e) {
+      debugPrint('AudioService: global audio context failed — $e');
+    }
+
     try {
       await _music.setReleaseMode(ReleaseMode.loop);
-      await _music.setVolume(0.35);
+      await _music.setVolume(0.55);
       await _sfx.setReleaseMode(ReleaseMode.stop);
-      await _sfx.setVolume(0.70);
+      await _sfx.setVolume(0.80);
     } catch (e) {
       debugPrint('AudioService: player setup failed — $e');
     }
 
-    // Detect custom assets (registered in pubspec.yaml under assets/audio/)
     _customAmbientAsset = await _exists('assets/$_ambientCandidate')
         ? _ambientCandidate
         : null;
@@ -62,7 +72,6 @@ class AudioService {
         ? _creakCandidate
         : null;
 
-    // Warm synth fallbacks only when custom files are absent
     if (_customAmbientAsset == null) {
       _synthAmbient = WavSynth.ambientPad();
     }
@@ -84,7 +93,7 @@ class AudioService {
   }
 
   // ---------------------------------------------------------------------------
-  //  Mute state
+  //  Mute state (default: UNMUTED)
   // ---------------------------------------------------------------------------
   bool get isMuted => PreferencesService.instance.musicMuted;
 
@@ -113,11 +122,14 @@ class AudioService {
     if (isMuted || _musicPlaying) return;
     _musicPlaying = true;
     try {
+      await _music.stop();
       if (_customAmbientAsset != null) {
         await _music.play(AssetSource(_customAmbientAsset!));
       } else if (_synthAmbient != null) {
         await _music.play(BytesSource(_synthAmbient!));
       }
+      await _music.setVolume(0.55);
+      await _music.resume();
     } catch (e) {
       debugPrint('AudioService: ambient play failed — $e');
       _musicPlaying = false;
