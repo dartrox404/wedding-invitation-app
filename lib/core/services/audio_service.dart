@@ -5,27 +5,39 @@ import 'package:wedding_app/utils/wav_synth.dart';
 
 import 'preferences_service.dart';
 
-/// Centralized audio — ambient music + SFX.
+/// Centralized audio — ambient music + door SFX.
 ///
-/// Order of loading for each sound:
-///   1. `assets/audio/<name>.wav` (if user added real audio)
-///   2. In-memory synthesized WAV via [WavSynth]
-///   3. Silent no-op (errors never crash the app)
+/// If you add real files to `assets/audio/` and register them in
+/// `pubspec.yaml`, the service uses them automatically:
+///   • `assets/audio/ambient_pad.mp3` (or `.wav`)
+///   • `assets/audio/door_chime.mp3`  (or `.wav`)
+///   • `assets/audio/door_creak.mp3`  (or `.wav`)
+///
+/// Otherwise it falls back to the in-memory synthesized sounds.
 class AudioService {
   AudioService._();
   static final AudioService instance = AudioService._();
 
+  // Change extensions here if you prefer .wav / .m4a / .ogg
+  static const String _ambientCandidate = 'audio/ambient_pad.mp3';
+  static const String _chimeCandidate = 'audio/door_chime.mp3';
+  static const String _creakCandidate = 'audio/door_creak.mp3';
+
   final AudioPlayer _music = AudioPlayer();
   final AudioPlayer _sfx = AudioPlayer();
-  final Map<String, Uint8List> _cache = {};
+
+  Uint8List? _synthAmbient;
+  Uint8List? _synthChime;
+  Uint8List? _synthCreak;
+
+  String? _customAmbientAsset;
+  String? _customChimeAsset;
+  String? _customCreakAsset;
 
   bool _initialized = false;
   bool _musicPlaying = false;
   bool _shouldPlayMusic = false;
 
-  // ---------------------------------------------------------------------------
-  //  Init — warm up the audio cache (assets → synth fallback)
-  // ---------------------------------------------------------------------------
   Future<void> init() async {
     if (_initialized) return;
     _initialized = true;
@@ -39,23 +51,40 @@ class AudioService {
       debugPrint('AudioService: player setup failed — $e');
     }
 
-    // Warm cache synchronously — small delay during splash, unnoticeable.
-    await _warm('assets/audio/ambient_pad.wav', WavSynth.ambientPad);
-    await _warm('assets/audio/door_chime.wav', WavSynth.bell);
-    await _warm('assets/audio/door_creak.wav', WavSynth.doorCreak);
+    // Detect custom assets (registered in pubspec.yaml under assets/audio/)
+    _customAmbientAsset = await _exists('assets/$_ambientCandidate')
+        ? _ambientCandidate
+        : null;
+    _customChimeAsset = await _exists('assets/$_chimeCandidate')
+        ? _chimeCandidate
+        : null;
+    _customCreakAsset = await _exists('assets/$_creakCandidate')
+        ? _creakCandidate
+        : null;
+
+    // Warm synth fallbacks only when custom files are absent
+    if (_customAmbientAsset == null) {
+      _synthAmbient = WavSynth.ambientPad();
+    }
+    if (_customChimeAsset == null) {
+      _synthChime = WavSynth.bell();
+    }
+    if (_customCreakAsset == null) {
+      _synthCreak = WavSynth.doorCreak();
+    }
   }
 
-  Future<void> _warm(String assetPath, Uint8List Function() synth) async {
+  Future<bool> _exists(String assetPath) async {
     try {
-      final data = await rootBundle.load(assetPath);
-      _cache[assetPath] = data.buffer.asUint8List();
+      await rootBundle.load(assetPath);
+      return true;
     } catch (_) {
-      _cache[assetPath] = synth();
+      return false;
     }
   }
 
   // ---------------------------------------------------------------------------
-  //  Mute state (persisted via PreferencesService)
+  //  Mute state
   // ---------------------------------------------------------------------------
   bool get isMuted => PreferencesService.instance.musicMuted;
 
@@ -69,7 +98,7 @@ class AudioService {
   }
 
   // ---------------------------------------------------------------------------
-  //  2.1 — Ambient music (starts when invitation appears)
+  //  2.1 Ambient music
   // ---------------------------------------------------------------------------
   Future<void> setShouldPlayMusic(bool shouldPlay) async {
     _shouldPlayMusic = shouldPlay;
@@ -82,11 +111,13 @@ class AudioService {
 
   Future<void> startAmbientMusic() async {
     if (isMuted || _musicPlaying) return;
-    final bytes = _cache['assets/audio/ambient_pad.wav'];
-    if (bytes == null) return;
     _musicPlaying = true;
     try {
-      await _music.play(BytesSource(bytes));
+      if (_customAmbientAsset != null) {
+        await _music.play(AssetSource(_customAmbientAsset!));
+      } else if (_synthAmbient != null) {
+        await _music.play(BytesSource(_synthAmbient!));
+      }
     } catch (e) {
       debugPrint('AudioService: ambient play failed — $e');
       _musicPlaying = false;
@@ -104,25 +135,29 @@ class AudioService {
   }
 
   // ---------------------------------------------------------------------------
-  //  2.2 — Door SFX (transient — always play, never muted by music toggle)
+  //  2.2 Door SFX
   // ---------------------------------------------------------------------------
   Future<void> playDoorCreak() async {
-    final bytes = _cache['assets/audio/door_creak.wav'];
-    if (bytes == null) return;
     try {
       await _sfx.stop();
-      await _sfx.play(BytesSource(bytes));
+      if (_customCreakAsset != null) {
+        await _sfx.play(AssetSource(_customCreakAsset!));
+      } else if (_synthCreak != null) {
+        await _sfx.play(BytesSource(_synthCreak!));
+      }
     } catch (e) {
       debugPrint('AudioService: creak play failed — $e');
     }
   }
 
   Future<void> playDoorChime() async {
-    final bytes = _cache['assets/audio/door_chime.wav'];
-    if (bytes == null) return;
     try {
       await _sfx.stop();
-      await _sfx.play(BytesSource(bytes));
+      if (_customChimeAsset != null) {
+        await _sfx.play(AssetSource(_customChimeAsset!));
+      } else if (_synthChime != null) {
+        await _sfx.play(BytesSource(_synthChime!));
+      }
     } catch (e) {
       debugPrint('AudioService: chime play failed — $e');
     }

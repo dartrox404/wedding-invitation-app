@@ -10,8 +10,7 @@ import 'package:wedding_app/widgets/particle_burst.dart';
 
 import 'invitation_screen.dart';
 
-/// Vertical alignment of the central seal (upper-middle seam).
-const Alignment _kSealAlignment = Alignment(0, -0.26);
+const Alignment _kSealAlignment = Alignment(0, -0.24);
 
 class DoorScreen extends StatefulWidget {
   const DoorScreen({super.key});
@@ -23,7 +22,10 @@ class DoorScreen extends StatefulWidget {
 class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
   late final AnimationController _doorCtrl;
   late final AnimationController _pulseCtrl;
+  late final AnimationController _sealExitCtrl;
+
   late final Animation<double> _doorCurve;
+  late final Animation<double> _sealExitCurve;
 
   bool _opening = false;
   bool _burst = false;
@@ -31,42 +33,51 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+
     _doorCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1750),
+      duration: const Duration(milliseconds: 1150),
     );
     _pulseCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1600),
     )..repeat(reverse: true);
+    _sealExitCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
+    );
 
     _doorCurve = CurvedAnimation(
       parent: _doorCtrl,
       curve: Curves.easeInOutCubic,
     );
+    _sealExitCurve = CurvedAnimation(
+      parent: _sealExitCtrl,
+      curve: Curves.easeInCubic,
+    );
   }
 
   Future<void> _open() async {
     if (_opening) return;
-
-    // 2.3 — heavy haptic + 2.2 — creak SFX
-    HapticService.instance.doorTap();
-    AudioService.instance.playDoorCreak();
-
     setState(() {
       _opening = true;
       _burst = true;
     });
 
-    await _doorCtrl.forward();
+    // 2.3 heavy haptic + 2.2 creak
+    HapticService.instance.doorTap();
+    AudioService.instance.playDoorCreak();
+
+    // Start doors + quick seal fade/scale out (240ms)
+    _doorCtrl.forward();
+    _sealExitCtrl.forward();
+
+    // Wait just 420ms so doors visibly swing open, then transition
+    await Future.delayed(const Duration(milliseconds: 420));
     if (!mounted) return;
 
-    // 2.3 — soft haptic on open complete + 2.2 — golden chime
     HapticService.instance.doorOpened();
     AudioService.instance.playDoorChime();
-
-    await Future.delayed(const Duration(milliseconds: 90));
-    if (!mounted) return;
 
     Navigator.of(context)
         .pushReplacement(CinematicPageRoute(page: const InvitationScreen()));
@@ -76,6 +87,7 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
   void dispose() {
     _doorCtrl.dispose();
     _pulseCtrl.dispose();
+    _sealExitCtrl.dispose();
     super.dispose();
   }
 
@@ -89,10 +101,10 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // 1. Ambient dark backdrop
+            // Backdrop
             const _Backdrop(),
 
-            // 2. Warm golden light spilling from behind the doors
+            // Golden backlight
             AnimatedBuilder(
               animation: Listenable.merge([_doorCurve, _pulseCtrl]),
               builder: (_, __) {
@@ -112,7 +124,7 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
               },
             ),
 
-            // 3. Full-bleed 3D double doors
+            // 3D double doors
             AnimatedBuilder(
               animation: _doorCurve,
               builder: (_, __) {
@@ -145,7 +157,7 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
               },
             ),
 
-            // 4. Bottom dark scrim so hint is always crisp & seam never cuts it
+            // Bottom dark scrim
             const Positioned(
               left: 0,
               right: 0,
@@ -154,31 +166,38 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
               child: IgnorePointer(child: _BottomScrim()),
             ),
 
-            // 5. Central wax-seal monogram (Hero source) — sits above handles
+            // Central seal — exits quickly in 240ms
             Align(
               alignment: _kSealAlignment,
               child: AnimatedBuilder(
-                animation: _doorCurve,
+                animation: Listenable.merge([_doorCurve, _sealExitCurve]),
                 builder: (_, child) {
-                  final t = _doorCurve.value;
-                  return Transform.scale(scale: 1.0 + t * 0.08, child: child);
+                  final exit = _sealExitCurve.value;
+                  final open = _doorCurve.value;
+                  final opacity = (1 - exit).clamp(0.0, 1.0);
+                  final scale = (1.0 + open * 0.06) * (1.0 - exit * 0.22);
+
+                  return Opacity(
+                    opacity: opacity,
+                    child: Transform.scale(scale: scale, child: child),
+                  );
                 },
                 child: const Hero(
                   tag: 'hero-monogram',
                   flightShuttleBuilder: monogramFlightShuttle,
-                  child: Monogram(diameter: 104),
+                  child: Monogram(diameter: 96),
                 ),
               ),
             ),
 
-            // 6. Golden particle burst from the seal
+            // Particle burst from seal
             if (_burst)
               const ParticleBurst(
                 originAlignment: _kSealAlignment,
                 particleCount: 48,
               ),
 
-            // 7. Bottom hint — completely clear of doors and seam
+            // Bottom hint
             AnimatedBuilder(
               animation: Listenable.merge([_doorCurve, _pulseCtrl]),
               builder: (_, __) {
@@ -212,7 +231,6 @@ class _DoorScreenState extends State<DoorScreen> with TickerProviderStateMixin {
 // ============================================================================
 class _Backdrop extends StatelessWidget {
   const _Backdrop();
-
   @override
   Widget build(BuildContext context) {
     return const DecoratedBox(
@@ -227,12 +245,8 @@ class _Backdrop extends StatelessWidget {
   }
 }
 
-// ============================================================================
-//  Golden backlight behind doors
-// ============================================================================
 class _DoorBacklight extends StatelessWidget {
   const _DoorBacklight();
-
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -242,8 +256,8 @@ class _DoorBacklight extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: RadialGradient(
             colors: [
-              const Color(0xFFFFF2C4).withValues(alpha: .70),
-              AppColors.gold.withValues(alpha: .35),
+              const Color(0xFFFFF2C4).withValues(alpha: .68),
+              AppColors.gold.withValues(alpha: .32),
               AppColors.wineLight.withValues(alpha: .12),
               Colors.transparent,
             ],
@@ -255,12 +269,8 @@ class _DoorBacklight extends StatelessWidget {
   }
 }
 
-// ============================================================================
-//  Bottom scrim
-// ============================================================================
 class _BottomScrim extends StatelessWidget {
   const _BottomScrim();
-
   @override
   Widget build(BuildContext context) {
     return const DecoratedBox(
@@ -277,7 +287,7 @@ class _BottomScrim extends StatelessWidget {
 }
 
 // ============================================================================
-//  Door panel — full-bleed, cathedral-arched double molding, sculpted handle
+//  Door panel — sleek seam, cathedral arches, cohesive handle
 // ============================================================================
 class _DoorPanel extends StatelessWidget {
   const _DoorPanel({required this.isLeft, required this.shade});
@@ -289,27 +299,24 @@ class _DoorPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: const [
-            Color(0xFF430D23),
-            Color(0xFF310819),
-            Color(0xFF210510),
-          ],
+          colors: [Color(0xFF430D23), Color(0xFF310819), Color(0xFF210510)],
           stops: [0.0, 0.52, 1.0],
         ),
+        // Thin crisp gold seam line (no thick yellow bar)
         border: Border(
           right: isLeft
               ? BorderSide(
-                  color: AppColors.gold.withValues(alpha: .55),
-                  width: 1.5,
+                  color: AppColors.gold.withValues(alpha: .45),
+                  width: 1.2,
                 )
               : BorderSide.none,
           left: !isLeft
               ? BorderSide(
-                  color: AppColors.gold.withValues(alpha: .55),
-                  width: 1.5,
+                  color: AppColors.gold.withValues(alpha: .45),
+                  width: 1.2,
                 )
               : BorderSide.none,
         ),
@@ -317,37 +324,35 @@ class _DoorPanel extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Subtle vertical satin sheen
+          // Subtle satin sheen
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: isLeft ? Alignment.centerLeft : Alignment.centerRight,
                 end: isLeft ? Alignment.centerRight : Alignment.centerLeft,
                 colors: [
-                  Colors.black.withValues(alpha: .22),
+                  Colors.black.withValues(alpha: .20),
                   Colors.transparent,
-                  AppColors.gold.withValues(alpha: .06),
+                  AppColors.gold.withValues(alpha: .05),
                 ],
                 stops: const [0.0, 0.55, 1.0],
               ),
             ),
           ),
 
-          // Inner seam bevel shadow
+          // Slim dark seam shadow (12px, dark — not gold)
           Align(
             alignment: isLeft ? Alignment.centerRight : Alignment.centerLeft,
             child: Container(
-              width: 22,
+              width: 12,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: isLeft ? Alignment.centerLeft : Alignment.centerRight,
                   end: isLeft ? Alignment.centerRight : Alignment.centerLeft,
                   colors: [
                     Colors.transparent,
-                    Colors.black.withValues(alpha: .35),
-                    AppColors.gold.withValues(alpha: .14),
+                    Colors.black.withValues(alpha: .38),
                   ],
-                  stops: const [0.0, 0.65, 1.0],
                 ),
               ),
             ),
@@ -370,15 +375,6 @@ class _DoorPanel extends StatelessWidget {
                 border: Border.all(
                   color: AppColors.gold.withValues(alpha: .36),
                   width: 1.25,
-                ),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: .18),
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: .12),
-                  ],
                 ),
               ),
             ),
@@ -406,7 +402,7 @@ class _DoorPanel extends StatelessWidget {
             ),
           ),
 
-          // Top arch keystone ornament (diamond + flanking dots)
+          // Top keystone ornament
           Align(
             alignment: const Alignment(0, -0.82),
             child: Column(
@@ -433,16 +429,13 @@ class _DoorPanel extends StatelessWidget {
             ),
           ),
 
-          // Sculpted vertical handle — sits cleanly BELOW the central seal
+          // Cohesive sculpted handle
           Align(
-            alignment: Alignment(
-              isLeft ? 0.80 : -0.80,
-              0.24, // ~62% down screen; seal is at -0.26 (~37%)
-            ),
-            child: _DoorHandle(isLeft: isLeft),
+            alignment: Alignment(isLeft ? 0.76 : -0.76, 0.24),
+            child: const _DoorHandle(),
           ),
 
-          // 3D rotation shade overlay
+          // Rotation shade
           if (shade > 0)
             IgnorePointer(
               child: ColoredBox(color: Colors.black.withValues(alpha: shade)),
@@ -454,75 +447,91 @@ class _DoorPanel extends StatelessWidget {
 }
 
 class _DoorHandle extends StatelessWidget {
-  const _DoorHandle({required this.isLeft});
-  final bool isLeft;
+  const _DoorHandle();
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Escutcheon plate
-        Container(
-          width: 14,
-          height: 56,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [AppColors.goldLight, AppColors.gold, AppColors.goldDeep],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: .55),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        // Ring/knob
-        Container(
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const RadialGradient(
-              colors: [AppColors.goldLight, AppColors.gold, Color(0xFF7C5E18)],
-              stops: [0.0, 0.6, 1.0],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: .6),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-              BoxShadow(
-                color: AppColors.gold.withValues(alpha: .35),
-                blurRadius: 10,
-              ),
-            ],
-          ),
-          child: Center(
+    return SizedBox(
+      width: 34,
+      height: 84,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Vertical escutcheon plate
+          Align(
+            alignment: Alignment.topCenter,
             child: Container(
-              width: 9,
-              height: 9,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: Color(0xFF2E0818),
+              width: 13,
+              height: 56,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(7),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    AppColors.goldLight,
+                    AppColors.gold,
+                    AppColors.goldDeep,
+                  ],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .55),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
               ),
             ),
           ),
-        ),
-      ],
+          // Integrated ring knob overlapping bottom of plate
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const RadialGradient(
+                  colors: [
+                    AppColors.goldLight,
+                    AppColors.gold,
+                    Color(0xFF7C5E18),
+                  ],
+                  stops: [0.0, 0.6, 1.0],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .6),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                  BoxShadow(
+                    color: AppColors.gold.withValues(alpha: .32),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFF2E0818),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
 // ============================================================================
-//  Bottom tap hint
+//  Bottom hint
 // ============================================================================
 class _TapHint extends StatelessWidget {
   const _TapHint({required this.pulse});
@@ -530,8 +539,7 @@ class _TapHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bounce = math.sin(pulse * math.pi) * 3.5;
-
+    final bounce = math.sin(pulse * math.pi) * 3.2;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -548,7 +556,7 @@ class _TapHint extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            color: Colors.black.withValues(alpha: .35),
+            color: Colors.black.withValues(alpha: .38),
             border: Border.all(color: AppColors.gold.withValues(alpha: .32)),
           ),
           child: const Text(

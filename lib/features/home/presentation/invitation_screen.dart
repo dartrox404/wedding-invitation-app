@@ -56,13 +56,12 @@ class _InvitationScreenState extends State<InvitationScreen> {
   void initState() {
     super.initState();
     _target = _computeWeddingDate();
-    // 2.1 — start ambient music when the invitation appears
+    // 2.1 — ambient music starts when invitation appears
     AudioService.instance.setShouldPlayMusic(true);
   }
 
   @override
   void dispose() {
-    // 2.1 — stop music when leaving
     AudioService.instance.setShouldPlayMusic(false);
     _scroll.dispose();
     super.dispose();
@@ -75,7 +74,7 @@ class _InvitationScreenState extends State<InvitationScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // 1.3 — Background parallax (moves slower than scroll)
+          // 1. Background parallax
           AnimatedBuilder(
             animation: _scroll,
             builder: (_, child) {
@@ -91,24 +90,11 @@ class _InvitationScreenState extends State<InvitationScreen> {
             child: const _Background(),
           ),
 
-          // 1.1 — Falling petals + confetti
+          // 2. Petals + sparkles (IgnorePointer inside)
           const PetalField(),
-
-          // 1.7 — Ambient floating sparkles
           const Sparkles(),
-          // 2.5 — Settings button (top-right)
-          Positioned(
-            top: 0,
-            right: 0,
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8, right: 12),
-                child: const SettingsButton(),
-              ),
-            ),
-          ),
 
-          // Content
+          // 3. Scrollable content
           SafeArea(
             bottom: false,
             child: SingleChildScrollView(
@@ -118,9 +104,21 @@ class _InvitationScreenState extends State<InvitationScreen> {
               ),
               child: Column(
                 children: [
+                  // Target Hero monogram — NOT wrapped in Reveal so it lands
+                  // at full opacity / exact position immediately.
+                  Padding(
+                    padding: const EdgeInsets.only(top: 26),
+                    child: const Hero(
+                      tag: 'hero-monogram',
+                      flightShuttleBuilder: monogramFlightShuttle,
+                      child: Monogram(diameter: 44),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+
                   Reveal(
                     trigger: _scroll,
-                    offset: const Offset(0, 26),
+                    offset: const Offset(0, 22),
                     child: _Header(date: _target),
                   ),
                   const SizedBox(height: 4),
@@ -207,7 +205,7 @@ class _InvitationScreenState extends State<InvitationScreen> {
             ),
           ),
 
-          // 1.8 — Scroll timeline on left rail
+          // 4. Scroll timeline rail (IgnorePointer)
           Positioned(
             left: 4,
             top: 90,
@@ -215,6 +213,19 @@ class _InvitationScreenState extends State<InvitationScreen> {
             width: 16,
             child: IgnorePointer(
               child: ScrollTimeline(scrollController: _scroll),
+            ),
+          ),
+
+          // 5. Settings button — MUST be the LAST child in Stack
+          // so it sits above SingleChildScrollView and receives taps.
+          Positioned(
+            top: 0,
+            right: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8, right: 12),
+                child: SettingsButton(),
+              ),
             ),
           ),
         ],
@@ -270,7 +281,6 @@ class _Background extends StatelessWidget {
                   AppColors.gold.withValues(alpha: .18),
                   Colors.transparent,
                 ],
-                stops: const [0.0, 1.0],
               ),
             ),
           ),
@@ -287,7 +297,6 @@ class _Background extends StatelessWidget {
                   const Color(0xFF8A2A52).withValues(alpha: .22),
                   Colors.transparent,
                 ],
-                stops: const [0.0, 1.0],
               ),
             ),
           ),
@@ -298,7 +307,7 @@ class _Background extends StatelessWidget {
 }
 
 // ============================================================================
-//  Header
+//  Header (monogram moved above so Hero lands cleanly)
 // ============================================================================
 class _Header extends StatelessWidget {
   const _Header({required this.date});
@@ -307,16 +316,9 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 34, 24, 10),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
       child: Column(
         children: [
-          // 1.9 — Hero monogram (target)
-          Hero(
-            tag: 'hero-monogram',
-            flightShuttleBuilder: monogramFlightShuttle,
-            child: const Monogram(diameter: 16),
-          ),
-          const SizedBox(height: 26),
           Text(
             'TOGETHER WITH THEIR FAMILIES',
             style: TextStyle(
@@ -327,7 +329,6 @@ class _Header extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          // 1.4 — Animated gold sweep on names
           const AnimatedGoldName('Aarav'),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
@@ -447,7 +448,7 @@ class _DatePill extends StatelessWidget {
 }
 
 // ============================================================================
-//  Countdown
+//  Countdown (with 2.4 tick haptic)
 // ============================================================================
 class _Countdown extends StatefulWidget {
   const _Countdown({required this.target});
@@ -472,11 +473,9 @@ class _CountdownState extends State<_Countdown> {
     if (!mounted) return;
     final next = diff.isNegative ? Duration.zero : diff;
 
-    // 2.4 — fire haptic only when seconds actually change
     if (next.inSeconds != _remaining.inSeconds) {
       HapticService.instance.countdownTick();
     }
-
     setState(() => _remaining = next);
   }
 
@@ -736,7 +735,7 @@ class _EventCard extends StatelessWidget {
 }
 
 // ============================================================================
-//  Gallery — 1.6 flip cards + 1.10 photo viewer
+//  Gallery
 // ============================================================================
 class _Gallery extends StatelessWidget {
   const _Gallery();
@@ -855,7 +854,6 @@ class _GalleryFront extends StatelessWidget {
             ),
           ),
         ),
-        // Hint icon
         Positioned(
           top: 8,
           right: 8,
@@ -990,6 +988,7 @@ class _ShimmerButtonState extends State<_ShimmerButton>
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: widget.onTap,
       child: Container(
         height: 58,
@@ -1109,9 +1108,9 @@ class _RsvpSheet extends StatelessWidget {
           _SheetButton(
             label: 'Joyfully Accept',
             filled: true,
-            // Accept
             onTap: () async {
               await HapticService.instance.success();
+              if (!context.mounted) return;
               final m = ScaffoldMessenger.of(context);
               Navigator.of(context).pop();
               m.showSnackBar(
@@ -1129,9 +1128,9 @@ class _RsvpSheet extends StatelessWidget {
           _SheetButton(
             label: 'Regretfully Decline',
             filled: false,
-            // Decline
             onTap: () async {
               await HapticService.instance.declined();
+              if (!context.mounted) return;
               final m = ScaffoldMessenger.of(context);
               Navigator.of(context).pop();
               m.showSnackBar(
@@ -1164,6 +1163,7 @@ class _SheetButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
         height: 54,

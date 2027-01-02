@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:wedding_app/app/colors.dart';
 
-/// Refined circular monogram seal.
-/// Uses [diameter] directly so layout is predictable at any size.
+/// Refined circular wax-seal monogram.
+/// Uses [diameter] directly so size is predictable everywhere.
 class Monogram extends StatelessWidget {
   const Monogram({super.key, this.diameter = 96, this.showGlow = true});
 
@@ -11,7 +11,7 @@ class Monogram extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ringWidth = (diameter * 0.022).clamp(1.0, 2.2);
+    final ringWidth = (diameter * 0.022).clamp(1.0, 2.0);
 
     return Container(
       width: diameter,
@@ -31,8 +31,8 @@ class Monogram extends StatelessWidget {
             ? [
                 BoxShadow(
                   color: AppColors.gold.withValues(alpha: .42),
-                  blurRadius: diameter * 0.30,
-                  spreadRadius: diameter * 0.02,
+                  blurRadius: diameter * 0.28,
+                  spreadRadius: diameter * 0.015,
                 ),
                 BoxShadow(
                   color: Colors.black.withValues(alpha: .55),
@@ -49,23 +49,23 @@ class Monogram extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(
               color: AppColors.gold.withValues(alpha: .42),
-              width: (ringWidth * 0.65).clamp(0.6, 1.2),
+              width: (ringWidth * 0.65).clamp(0.6, 1.1),
             ),
           ),
           alignment: Alignment.center,
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: diameter * 0.11),
+              padding: EdgeInsets.symmetric(horizontal: diameter * 0.10),
               child: Text(
                 'A  &  M',
                 maxLines: 1,
                 style: TextStyle(
                   fontFamily: 'Georgia',
                   fontFamilyFallback: const ['Times New Roman', 'serif'],
-                  fontSize: diameter * 0.28,
+                  fontSize: diameter * 0.27,
                   fontWeight: FontWeight.w400,
-                  letterSpacing: diameter * 0.025,
+                  letterSpacing: diameter * 0.02,
                   color: AppColors.goldLight,
                   height: 1.1,
                 ),
@@ -78,7 +78,7 @@ class Monogram extends StatelessWidget {
   }
 }
 
-/// Shared Hero shuttle that smoothly interpolates seal diameter.
+/// Shared Hero shuttle interpolating seal diameter smoothly.
 Widget monogramFlightShuttle(
   BuildContext context,
   Animation<double> animation,
@@ -86,7 +86,7 @@ Widget monogramFlightShuttle(
   BuildContext fromHeroContext,
   BuildContext toHeroContext,
 ) {
-  const doorDiameter = 104.0;
+  const doorDiameter = 96.0;
   const headerDiameter = 44.0;
 
   return AnimatedBuilder(

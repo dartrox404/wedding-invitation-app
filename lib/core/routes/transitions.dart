@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Cinematic fade + scale transition used for door → invitation.
+/// Fast fade + scale transition for door → invitation.
 class CinematicPageRoute<T> extends PageRouteBuilder<T> {
   CinematicPageRoute({required Widget page})
     : super(
-        transitionDuration: const Duration(milliseconds: 800),
-        reverseTransitionDuration: const Duration(milliseconds: 600),
+        transitionDuration: const Duration(milliseconds: 500),
+        reverseTransitionDuration: const Duration(milliseconds: 400),
         pageBuilder: (_, __, ___) => page,
         transitionsBuilder: (_, animation, __, child) {
           final curved = CurvedAnimation(
@@ -15,7 +15,7 @@ class CinematicPageRoute<T> extends PageRouteBuilder<T> {
           return FadeTransition(
             opacity: curved,
             child: ScaleTransition(
-              scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+              scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
               child: child,
             ),
           );

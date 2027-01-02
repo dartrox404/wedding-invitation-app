@@ -4,26 +4,38 @@ import 'package:wedding_app/core/services/audio_service.dart';
 import 'package:wedding_app/core/services/haptic_service.dart';
 import 'package:wedding_app/core/services/preferences_service.dart';
 
-/// Small circular settings button — top-right of the invitation screen.
 class SettingsButton extends StatelessWidget {
   const SettingsButton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () async {
-        await HapticService.instance.selection();
-        _showSettingsSheet(context);
-      },
-      child: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.black.withValues(alpha: .35),
-          border: Border.all(color: AppColors.gold.withValues(alpha: .35)),
+    return Semantics(
+      button: true,
+      label: 'Open preferences',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () async {
+            await HapticService.instance.selection();
+            if (!context.mounted) return;
+            _showSettingsSheet(context);
+          },
+          child: Ink(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.black.withValues(alpha: .42),
+              border: Border.all(color: AppColors.gold.withValues(alpha: .40)),
+            ),
+            child: const Icon(
+              Icons.tune_rounded,
+              color: AppColors.gold,
+              size: 18,
+            ),
+          ),
         ),
-        child: const Icon(Icons.tune_rounded, color: AppColors.gold, size: 18),
       ),
     );
   }
@@ -91,7 +103,6 @@ class _SettingsSheetState extends State<_SettingsSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Grab handle
           Container(
             width: 44,
             height: 4,
@@ -246,27 +257,71 @@ class _ToggleRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Theme(
-            data: Theme.of(context).copyWith(
-              switchTheme: SwitchThemeData(
-                thumbColor: WidgetStateProperty.resolveWith((states) {
-                  if (states.contains(WidgetState.selected)) {
-                    return AppColors.goldLight;
-                  }
-                  return AppColors.cream.withValues(alpha: .75);
-                }),
-                trackColor: WidgetStateProperty.resolveWith((states) {
-                  if (states.contains(WidgetState.selected)) {
-                    return AppColors.gold.withValues(alpha: .40);
-                  }
-                  return Colors.black.withValues(alpha: .35);
-                }),
-                trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-              ),
-            ),
-            child: Switch(value: value, onChanged: onChanged),
-          ),
+          _GoldSwitch(value: value, onChanged: onChanged),
         ],
+      ),
+    );
+  }
+}
+
+/// Custom luxury switch — works on every Flutter 3.x SDK.
+class _GoldSwitch extends StatelessWidget {
+  const _GoldSwitch({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onChanged(!value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        width: 52,
+        height: 30,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(15),
+          color: value
+              ? AppColors.gold.withValues(alpha: .35)
+              : Colors.black.withValues(alpha: .40),
+          border: Border.all(
+            color: value
+                ? AppColors.gold
+                : AppColors.gold.withValues(alpha: .25),
+          ),
+        ),
+        child: AnimatedAlign(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: value
+                  ? const LinearGradient(
+                      colors: [AppColors.goldLight, AppColors.gold],
+                    )
+                  : LinearGradient(
+                      colors: [
+                        AppColors.cream.withValues(alpha: .65),
+                        AppColors.cream.withValues(alpha: .40),
+                      ],
+                    ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .35),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
