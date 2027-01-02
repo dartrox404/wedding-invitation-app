@@ -178,12 +178,8 @@ The app uses a luxurious wedding-inspired color palette with deep plum shades, w
 
 ## 📸 Screenshots
 
-Add your app screenshots inside the `screenshots/` directory and update the paths below.
 
-| Door Intro                              | Invitation                                | Countdown                               | RSVP                          |
-| --------------------------------------- | ----------------------------------------- | --------------------------------------- | ----------------------------- |
-| ![Door Intro](screenshots/entrance.png) | ![Invitation](screenshots/invitation.png) | ![Countdown](screenshots/countdown.png) | ![RSVP](screenshots/rsvp.png) |
-
+ ![Images](assets/images/s1.webp)
 ---
 
 ## 📁 Project Structure
