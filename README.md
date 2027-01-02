@@ -2,7 +2,7 @@
 
 ---
 
-## 📸 Screenshots
+## 📸 RealTime App View
 
 ## ![Images](assets/images/s1.webp)
 
