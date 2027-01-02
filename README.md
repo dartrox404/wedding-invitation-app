@@ -34,17 +34,75 @@ Every detail is designed around a luxurious wedding aesthetic, combining deep pl
 
 ## 🌟 Features
 
-| Feature | Description |
-|---|---|
-| 🚪 Animated Entrance | Interactive double doors with 3D rotation animation. |
-| ✨ Golden Glow | Beautiful light effects during the door-opening experience. |
-| 💌 Digital Invitation | Elegant wedding invitation with personalized names and details. |
-| ⏳ Live Countdown | Real-time countdown showing days, hours, minutes and seconds. |
-| 🎉 Event Details | Dedicated ceremony and reception information cards. |
-| 🖼️ Photo Gallery | Horizontally scrollable wedding gallery with graceful placeholders. |
-| 💖 Interactive RSVP | Accept or decline invitation through an interactive bottom sheet. |
-| 🎬 Scroll Animations | Smooth fade and slide animations as sections become visible. |
-| 🎨 Premium UI | Custom plum, burgundy, rose and gold color palette. |
+| Feature                  | Description                                                         |
+| ------------------------ | ------------------------------------------------------------------- |
+| 🚪 Animated Entrance     | Interactive double doors with 3D rotation animation.                |
+| ✨ Golden Glow           | Beautiful light effects during the door-opening experience.         |
+| 💌 Digital Invitation    | Elegant wedding invitation with personalized names and details.     |
+| ⏳ Live Countdown        | Real-time countdown showing days, hours, minutes and seconds.       |
+| 🎉 Event Details         | Dedicated ceremony and reception information cards.                 |
+| 🖼️ Photo Gallery         | Horizontally scrollable wedding gallery with graceful placeholders. |
+| 💖 Interactive RSVP      | Accept or decline invitation through an interactive bottom sheet.   |
+| 🎬 Scroll Animations     | Smooth fade and slide animations as sections become visible.        |
+| 🎵 Ambient Music         | Synthesized background music with looping playback.                 |
+| 🔔 Door Sound Effects    | Door creak and golden bell chime synthesized in memory.             |
+| 📳 Haptic Feedback       | Contextual vibrations for interactive elements.                     |
+| ⚙️ Persisted Preferences | Music, haptics and countdown settings survive app restarts.         |
+| 🎨 Premium UI            | Custom plum, burgundy, rose and gold color palette.                 |
+
+---
+
+## 🔔 Phase 2 — Audio, Haptics & Preferences
+
+<details open>
+<summary><strong>✨ Phase 2.1 – 2.5: Implementation Details</strong></summary>
+
+### What was added
+
+| #   | Feature                                                           | File                                               |
+| --- | ----------------------------------------------------------------- | -------------------------------------------------- |
+| 2.1 | Ambient background music (loops when invitation opens)            | `audio_service.dart`                               |
+| 2.2 | Door creak SFX + golden bell chime on open                        | `audio_service.dart` + `wav_synth.dart`            |
+| 2.3 | Haptic feedback on every interaction (door, cards, buttons, RSVP) | `haptic_service.dart`                              |
+| 2.4 | Opt-in countdown tick haptic (off by default)                     | `haptic_service.dart` + `_CountdownState`          |
+| 2.5 | Persisted settings (music / haptics / countdown ticks)            | `preferences_service.dart` + `settings_sheet.dart` |
+
+### 🎵 Audio — Zero Files Required
+
+All three sounds (**ambient pad**, **door creak**, **golden bell chime**) are synthesized in-memory at app startup as real WAV bytes and played via `audioplayers`'s `BytesSource`.
+
+No downloads, no assets, no internet required.
+
+### 🎧 Optional: Use Real Audio Files
+
+To replace the synthesized sounds with your own recordings:
+
+1. Create `assets/audio/`.
+2. Add files:
+   - `ambient_pad.wav` (or `.mp3` — rename accordingly)
+   - `door_chime.wav`
+   - `door_creak.wav`
+3. Uncomment the `assets:` section in `pubspec.yaml`.
+4. Run `flutter pub get`.
+5. If using `.mp3`, update the three `_warm(...)` paths in `audio_service.dart`.
+
+The app will load assets first and fall back to synthesis if any file is missing.
+
+### 🧪 How to Test Phase 2
+
+1. Launch the app → doors appear silently.
+2. **Tap the door** → feel a heavy haptic + hear the creak.
+3. Doors finish opening → feel a medium haptic + hear the golden chime.
+4. Invitation loads → ambient pad begins looping.
+5. Tap the **⚙ settings icon** (top-right) → preferences sheet opens.
+6. Toggle **Ambient Music** off → music stops immediately.
+7. Toggle **Haptic Feedback** off → feel no haptics on any interaction.
+8. Toggle **Countdown Ticks** on → feel a light tap every second.
+9. Kill and relaunch → all toggles are preserved.
+
+</details>
+
+---
 
 ## 🛠️ Tech Stack
 
@@ -53,6 +111,9 @@ Every detail is designed around a luxurious wedding aesthetic, combining deep pl
 - **UI:** Material-based widgets
 - **Animations:** Flutter AnimationController, Tween, CurvedAnimation, AnimatedBuilder
 - **State Management:** StatefulWidget and ValueNotifier
+- **Audio:** audioplayers, in-memory WAV synthesis
+- **Haptics:** Flutter HapticFeedback
+- **Local Persistence:** SharedPreferences
 - **Scrolling:** SingleChildScrollView and ScrollController
 
 ## 📱 App Screenshots
@@ -61,15 +122,15 @@ Every detail is designed around a luxurious wedding aesthetic, combining deep pl
 
 <!-- Add your screenshots inside a screenshots/ folder -->
 
-| Animated Entrance | Wedding Invitation |
-|:---:|:---:|
+|               Animated Entrance                |                 Wedding Invitation                 |
+| :--------------------------------------------: | :------------------------------------------------: |
 | <!-- ![Entrance](screenshots/entrance.png) --> | <!-- ![Invitation](screenshots/invitation.png) --> |
-| *Interactive opening doors* | *Elegant invitation screen* |
+|          _Interactive opening doors_           |            _Elegant invitation screen_             |
 
-| Countdown | RSVP Experience |
-|:---:|:---:|
+|                    Countdown                     |            RSVP Experience             |
+| :----------------------------------------------: | :------------------------------------: |
 | <!-- ![Countdown](screenshots/countdown.png) --> | <!-- ![RSVP](screenshots/rsvp.png) --> |
-| *Live wedding countdown* | *Interactive RSVP sheet* |
+|             _Live wedding countdown_             |        _Interactive RSVP sheet_        |
 
 </div>
 
@@ -79,16 +140,16 @@ Every detail is designed around a luxurious wedding aesthetic, combining deep pl
 
 The application uses a luxurious dark wedding-inspired theme.
 
-| Color | Hex Code | Purpose |
-|---|---|---|
-| Plum | `#1A0511` | Main background |
-| Dark Plum | `#10030A` | Deep background |
-| Wine | `#3B0C22` | Accent background |
-| Light Wine | `#5A1233` | Secondary accent |
-| Gold | `#D4AF37` | Primary highlights |
+| Color      | Hex Code  | Purpose               |
+| ---------- | --------- | --------------------- |
+| Plum       | `#1A0511` | Main background       |
+| Dark Plum  | `#10030A` | Deep background       |
+| Wine       | `#3B0C22` | Accent background     |
+| Light Wine | `#5A1233` | Secondary accent      |
+| Gold       | `#D4AF37` | Primary highlights    |
 | Light Gold | `#F5E1A4` | Gradients and details |
-| Rose | `#E8C7A0` | Secondary typography |
-| Cream | `#F7F1E8` | Main text |
+| Rose       | `#E8C7A0` | Secondary typography  |
+| Cream      | `#F7F1E8` | Main text             |
 
 ## 📂 Project Structure
 
@@ -107,8 +168,6 @@ lib/
 │       └── widgets/
 │           └── reveal.dart
 │
-└── main.dart
-
 android/
 test/
 pubspec.yaml
