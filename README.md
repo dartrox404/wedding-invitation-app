@@ -1,5 +1,11 @@
 # 💍 Wedding Invitation App
 
+---
+
+## 📸 Screenshots
+
+## ![Images](assets/images/s1.webp)
+
 A premium, animated digital wedding invitation app built with **Flutter**. It opens with an immersive 3D door animation, reveals a beautiful wedding invitation with a live countdown, and lets guests explore memories, view photos, and RSVP.
 
 The experience combines elegant typography, cinematic animations, golden visual effects, ambient audio, haptic feedback, and persistent user preferences.
@@ -173,14 +179,6 @@ The app uses a luxurious wedding-inspired color palette with deep plum shades, w
 | Light Gold | `#F5E1A4` | Gradient highlights     |
 | Rose       | `#E8C7A0` | Soft accents            |
 | Cream      | `#F7F1E8` | Text and light surfaces |
-
----
-
-## 📸 Screenshots
-
-
- ![Images](assets/images/s1.webp)
----
 
 ## 📁 Project Structure
 
